@@ -1,6 +1,6 @@
-# 组件、功能与边界（v0.7 速览）
+# 组件、功能与边界（v0.7.1 速览）
 
-> 状态：速览稿 · 2026-12-03 · 基于 main 的 v0.7 文档集
+> 状态：速览稿 · 2026-12-03 · 基于 main 的 v0.7.1 文档集
 > 用途：让 owner 一眼看清「哪些是 Medusa、哪些是我们自研、哪些是外部服务、各自不负责什么」。
 
 ## 1. 系统组件图
@@ -139,4 +139,4 @@ flowchart TB
 - ✅ 订单链路：order intent → conversation cart → Medusa Cart → 结账页 → Order
 - ✅ 库存 30 分钟、COD 7 天自动关单、silo 多租户方向
 - ✅ Catalog / Flows / 网页 storefront / 优惠 / 多商户 / 客服台仍明确不在 MVP
-- ⚠️ 一处措辞漂移：`docs/security/compliance/terms-of-service.md:37` 仍写“支付服务商托管收银台”，应改为“Stripe Payment Element（卡数据在 Stripe iframe）”。已列入终检修正。
+- ✅ 终检发现的 terms-of-service“托管收银台”措辞已在 v0.7.1 修正为 Payment Element。
