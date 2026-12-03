@@ -1,6 +1,6 @@
 # 部署与运维
 
-> 状态：讨论稿，未落地 · 版本 v0.4 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
 > 关联：[ADR-001-stack.md](../adr/ADR-001-stack.md)（基础设施选型）、[security-baseline.md](../security/security-baseline.md)
 
 ## 1. 目标拓扑（单租户）
@@ -9,9 +9,9 @@
 
 | 组件 | 镜像 / 形态 | 说明 |
 |---|---|---|
-| Medusa 后端（含 whatsapp 模块） | 自建镜像（Node 22） | Admin API、Store API、WhatsApp webhook |
-| 结账页 | 自建镜像（Next.js 15） | 仅 checkout 路由 |
-| Medusa Admin | 随 Medusa 提供 | 可独立域名/子域 |
+| Medusa 后端（含 whatsapp 模块） | 自建镜像（Node >=22.22.0） | Admin API、Store API、WhatsApp webhook |
+| 结账页 | 自建镜像（Next.js 16.5.x） | 仅 checkout 路由 |
+| Medusa Admin | 随 Medusa 提供 | 默认由后端 /app 提供，独立域名需额外配置（待核实） |
 | 数据库 | `postgres:16-alpine` | 业务数据 |
 | 缓存/队列 | `valkey/valkey:8-alpine`（Redis 兼容，AOF） | Medusa 事件总线 / outbox 重放 |
 | 反向代理 | `caddy:2-alpine` | 自动 HTTPS |
