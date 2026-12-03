@@ -1,16 +1,17 @@
 # 文档导航
 
-> 状态：讨论稿，未落地 · 版本 v0.4 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
 
 ## 阅读顺序
 
 1. [product/scope.md](product/scope.md) — 先看 MVP 做什么、不做什么
 2. [product/acceptance.md](product/acceptance.md) — 每项能力的可验收标准
-3. [architecture/overview.md](architecture/overview.md) — 顾客/商户流程、系统时序、订单状态机、多租户演进
-4. [adr/ADR-001-stack.md](adr/ADR-001-stack.md) — 技术栈、组件清单与组件化边界
-5. [operations/deployment.md](operations/deployment.md) — 单租户部署、备份、流水线、告警
-6. [security/security-baseline.md](security/security-baseline.md) — 安全基线（AC-SEC 展开）
-7. [product/open-questions.md](product/open-questions.md) — 待拍板 / 待核实事项
+3. [product/design-backlog.md](product/design-backlog.md) — 设计补齐清单（P0/P1/P2）
+4. [architecture/overview.md](architecture/overview.md) — 顾客/商户流程、系统时序、订单状态机、多租户演进
+5. [adr/ADR-001-stack.md](adr/ADR-001-stack.md) — 技术栈、组件清单与组件化边界
+6. [operations/deployment.md](operations/deployment.md) — 单租户部署、备份、流水线、告警
+7. [security/security-baseline.md](security/security-baseline.md) — 安全基线（AC-SEC 展开）
+8. [product/open-questions.md](product/open-questions.md) — 待拍板 / 待核实事项
 
 ## 文档权责
 
@@ -18,6 +19,7 @@
 |---|---|---|
 | product/scope.md | 规格起草 | 架构主控Coordinator |
 | product/acceptance.md | 规格起草 | QA / Gatekeeper 复核，组长确认 |
+| product/design-backlog.md | 规格起草 | 架构主控Coordinator |
 | architecture/overview.md | 架构主控Coordinator | 前端、后端代表复核 |
 | adr/ADR-001-stack.md | 架构主控Coordinator | 组长拍板（Accepted） |
 | operations/deployment.md | 部署监控 | 架构主控Coordinator |
@@ -34,14 +36,16 @@
 
 | 术语 | 英文 | 定义 |
 |---|---|---|
-| 订单意向 | order intent | WhatsApp 订单消息解析出的购买意向，不是正式订单；唯一键 `tenant_id + waba_id + message_id`，记录 Meta 原始价与服务端重算价 |
-| 会话购物车 | conversation cart | 聊天内购物车，按「租户 + 号码/BSUID + variant + 数量」维护并带过期；不是 Medusa Cart |
+| 实例 | instance | 一套部署 = 一个实例标识（env `INSTANCE_ID`）；silo 多租户下每租户一个实例，不是数据库列 |
+| 订单意向 | order intent | WhatsApp 订单消息解析出的购买意向，不是正式订单；唯一键 `instance_id + waba_id + message_id`，记录 Meta 原始价与服务端重算价 |
+| 会话购物车 | conversation cart | 聊天内购物车，按「实例 + 号码/BSUID + variant + 数量」维护并带过期；不是 Medusa Cart |
 | 购物车 | Cart（Medusa Cart） | 顾客提交订单意向后创建的 Medusa 原生购物车，锁定报价并预占库存 |
 | 订单 | Order（Medusa Order） | 结账完成（在线支付成功或 COD 下单）后由 Cart complete 生成的正式订单 |
 | 区域 | Region | Medusa 区域模型，决定币种、税率、支付与配送可用性 |
 | WABA | WhatsApp Business Account | Meta 商务账号；账号解析与模板都挂在 WABA 下 |
 | BSUID | business-scoped user ID | WhatsApp 用户在该商务账号下的用户 ID，与手机号一起作为顾客身份 |
 | 托管结账 | hosted checkout | 我们的 Next.js 结账页 + PSP 托管收银台，卡数据不经过本系统 |
+| 结账链接 | checkout link | 一次性签名链接，打开托管结账页；有效期 30 分钟，与库存预占一致；全文统一用「结账链接」 |
 | 模板消息 | template message | 经 Meta 预审核的消息模板；24 小时会话窗口外的唯一主动通知方式 |
 | COD | cash on delivery | 货到付款，通过 Medusa manual payment provider 管理 |
 

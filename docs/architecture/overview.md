@@ -1,7 +1,7 @@
 # 架构总览
 
-> 状态：讨论稿，未落地 · 版本 v0.4 · 2026-12-03
-> 来源：架构主控Coordinator《WhatsApp 商城 — 流程与架构（v0.4 讨论稿）》；术语见 [docs/README.md](../README.md)。
+> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
+> 来源：架构主控Coordinator《WhatsApp 商城 — 流程与架构》（v0.4），本文件修订至 v0.5；术语见 [docs/README.md](../README.md)。
 
 ## 1. 角色
 
@@ -59,13 +59,13 @@ flowchart TD
     I --> J["系统发模板消息：已发货"]
     J --> K["订单完成 / 签收"]
     K --> L{"退款?"}
-    L -->|是| M["Admin 发起全额 / 部分退款 → 库存回补 → 通知顾客"]
+    L -->|是| M["Admin 发起全额 / 部分退款 → 按 AC-REF-02 规则回补 → 通知顾客"]
     L -->|否| N["结束"]
     F -->|超时取消| O["取消订单 → 释放库存"]
     K -->|COD 签收 / 一键确认| P["记录线下收款；妥投 7 天后自动关单（无售后）"]
 ```
 
-## 4. 系统时序（v0.4）
+## 4. 系统时序（v0.5）
 
 ```mermaid
 sequenceDiagram
@@ -94,7 +94,7 @@ sequenceDiagram
     M->>P: 创建 payment session（Medusa payment provider）
     P-->>C: 托管收银台
     C->>P: 完成支付
-    P->>M: 支付 webhook（事件 ID 去重、金额/币种/租户校验）
+    P->>M: 支付 webhook（事件 ID 去重、金额/币种/实例校验）
     M->>M: Cart complete → Order（已支付）
     M->>GW: order.placed / payment captured 事件
     GW->>WA: 订单确认模板（outbox）
@@ -141,6 +141,20 @@ stateDiagram-v2
     PartiallyRefunded --> [*]
 ```
 
+**展示状态 → Medusa 原生字段（枚举待 T01 核实）**
+
+| 展示状态 | Medusa 原生字段 |
+|---|---|
+| Cart / Checkout | 下单前：conversation cart / Medusa Cart，不是 `order.status` |
+| PendingPayment | order 待支付 + payment awaiting |
+| Paid | payment captured |
+| Processing | payment captured + fulfillment 未发货 |
+| Shipped | fulfillment shipped |
+| Delivered | fulfillment delivered |
+| Completed / Canceled / Refunded | order / payment 对应原生状态 |
+
+> 原生枚举以 T01 核实为准（见 [open-questions.md](../product/open-questions.md) 第 13 项），不确定的标「待核实」，不在文档里编造。
+
 > 状态只做映射，不另造一套：订单状态用 Medusa `order` / `payment` / `fulfillment` 原生状态；COD 收款状态（pending → collected）、售后等内部状态单独建字段。WhatsApp 消息状态（sent / delivered / read / failed）独立，不驱动订单状态。
 >
 > COD 订单不走 Paid：`Checkout → Processing（manual payment）→ Shipped → Delivered → Completed`；收款状态单独字段 `pending → collected`，签收后 Admin 一键确认（二期接入承运商 API 后可自动）；妥投后 7 天无售后自动关单（可配置）。
@@ -167,15 +181,15 @@ flowchart LR
     P1 -->|演进| P2
 ```
 
-> 一期不建租户模型 / 开通 API / 路由层。silo 不需要 `tenant_id` schema；第一天只做：配置全走 env、无单租户硬编码、迁移可重复、部署可脚本化。共享缓存/队列的 key 预留租户前缀。
+> 一期不建租户模型 / 开通 API / 路由层。tenant 即部署实例标识（env `INSTANCE_ID`），silo 不需要 `tenant_id` 列；第一天只做：配置全走 env、无单租户硬编码、迁移可重复、部署可脚本化。共享缓存/队列的 key 预留实例前缀。
 
 ## 7. 关键设计约束（摘要）
 
-- **订单链路**：`order intent → conversation cart → Medusa Cart → 托管结账 → Order`。Meta order webhook 只是购买意向（无可靠地址/配送/税费，不证明库存与当前价），必须有 `order_intent` 中间态；`product_retailer_id` 必须走显式映射表对应 Medusa variant/SKU。背景：2026-11-15 起 Meta 下线 Business App 订单工具，订单由自有系统承接（政策细节待 T01 对照官方文档核实，见 [open-questions.md](../product/open-questions.md) 第 3 项）。
-- **幂等与异步**：WhatsApp webhook 验签后先落 Inbox（Meta message ID 唯一）再 200；订单转换唯一键 `tenant_id + waba_id + message_id`；支付回调按 Stripe event ID 去重并校验金额/币种/租户；Outbox 与领域数据同事务，Outbound Worker 租约防重复。
-- **库存与支付链接**：确认结账时预占库存 30 分钟，与支付链接有效期一致；支付成功但预占已释放时自动重新分配，失败则取消并退款。
+- **订单链路**：`order intent → conversation cart → Medusa Cart → 托管结账 → Order`；`product_retailer_id` 走显式映射表。背景：2026-11-15 起 Meta 下线 Business App 订单工具，订单由自有系统承接（政策细节待 T01 核实，见 [open-questions.md](../product/open-questions.md) 第 3 项）。
+- **幂等与异步**：Inbox 按 Meta message ID 去重、支付回调按 Stripe event ID 去重；订单转换唯一键 `instance_id + waba_id + message_id`；同一 conversation cart 同时只允许一个活跃 order intent / Medusa Cart（详见 [acceptance.md](../product/acceptance.md) AC-WA-05/07）。
+- **库存与结账链接**：确认结账时预占库存 30 分钟，与结账链接有效期一致；支付成功但预占已释放时自动重新分配，失败则取消并退款（详见 acceptance AC-INV/PAY）。
 
-完整实现约束见 [ADR-001-stack.md](../adr/ADR-001-stack.md) 第 4 节。
+完整实现约束见 [ADR-001-stack.md](../adr/ADR-001-stack.md) 第 4 节；验收标准以 [acceptance.md](../product/acceptance.md) 为唯一来源。
 
 ## 8. 关联文档
 
