@@ -1,0 +1,35 @@
+# dependencies
+node_modules/
+.pnpm-store/
+vendor/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# build output
+dist/
+build/
+out/
+coverage/
+*.log
+
+# editor/os
+.DS_Store
+.idea/
+.vscode/
+*.swp
