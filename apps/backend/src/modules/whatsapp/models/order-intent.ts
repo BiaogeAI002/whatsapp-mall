@@ -17,6 +17,11 @@ export const WhatsAppOrderIntent = model
     cart_id: model.text().nullable(),
     reservation_ids: model.json<string[]>(),
     checkout_url: model.text().nullable(),
+    checkout_nonce_hash: model.text().nullable(),
+    checkout_nonce_consumed_at: model.dateTime().nullable(),
+    payment_session_id: model.text().nullable(),
+    stripe_payment_intent_id: model.text().nullable(),
+    completed_order_id: model.text().nullable(),
     expires_at: model.dateTime(),
     status: model
       .enum(["pending", "ready", "failed", "expired", "completed"])
@@ -30,6 +35,11 @@ export const WhatsAppOrderIntent = model
     },
     {
       on: ["cart_id"],
+    },
+    {
+      on: ["stripe_payment_intent_id"],
+      unique: true,
+      where: { stripe_payment_intent_id: { $ne: null } },
     },
   ])
 

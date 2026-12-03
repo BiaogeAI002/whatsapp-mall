@@ -1,20 +1,20 @@
 backend_health=200
 admin_http=200
 storefront_http=200
-first_webhook={"received":true,"events":[{"event_id":"01M8XQH5ADGG74Z8ZQZXQZDYFR","duplicate":false}]}
+first_webhook={"received":true,"events":[{"event_id":"01M8XSF66TCC2ZEKK05B30XPEY","duplicate":false}]}
 intent_status=ready
-duplicate_webhook={"received":true,"events":[{"event_id":"01M8XQH5ADGG74Z8ZQZXQZDYFR","duplicate":true}]}
+duplicate_webhook={"received":true,"events":[{"event_id":"01M8XSF66TCC2ZEKK05B30XPEY","duplicate":true}]}
 inbox=1
 intents=1
 active_reservations=1
-checkout={"checkout":{"intent_id":"01M8XQH5BVQ62E0Q1D0HYT3WX0","cart_id":"cart_01M8XQH5EGJF0Z4XNMH8KXFXVG","currency_code":"eur","total":60,"expires_at":"2026-12-03T11:04:48.049Z","items":[{"id":"cali_01M8XQH5EH8PHCKMXNKDWZMDCV","title":"T01 Verification Product","quantity":2,"unit_price":25}]}}
-stripe_payment_session_http=503 body={"code":"stripe_not_configured","message_key":"payment.stripe_not_configured","retryable":false,"correlation_id":"eba21f4e-20e0-4d10-a9eb-0fa6215321f7"}
-manual_fallback_order={"type":"order","order_id":"order_01M8XQH6WXGGWS8DXM9PTMNCMM","total":60,"currency":"eur","status":"pending"}
+checkout={"checkout":{"intent_id":"01M8XSF67GRNQYE123QYNVG5JK","cart_id":"cart_01M8XSF6AMNX53VMQATK2M19V1","status":"ready","order_id":null,"currency_code":"eur","total":60,"expires_at":"2026-12-03T11:38:40.550Z","items":[{"id":"cali_01M8XSF6ANTM5TYS3BBHZMEF0J","title":"T01 Verification Product","quantity":2,"unit_price":25}]}}
+stripe_payment_session_http=503 body={"code":"stripe_not_configured","message_key":"payment.stripe_not_configured","retryable":false,"correlation_id":"498b55e9-1faf-40a8-9d1d-b9e6977eeca2"}
+manual_fallback_order={"type":"order","order_id":"order_01M8XSF7S06JMKJWV28QYR51VJ","total":60,"currency":"eur","status":"pending"}
 order_confirmation_outbox=sent
 intent_after_order=completed
 active_reservations_after_order=0
 NAME                             IMAGE                          COMMAND                  SERVICE      CREATED          STATUS                    PORTS
-whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      32 seconds ago   Up 28 seconds (healthy)
-whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     32 seconds ago   Up 31 seconds (healthy)   0.0.0.0:55432->5432/tcp, [::]:55432->5432/tcp
-whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   32 seconds ago   Up 7 seconds (healthy)
-whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       32 seconds ago   Up 31 seconds (healthy)   0.0.0.0:56379->6379/tcp, [::]:56379->6379/tcp
+whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      34 seconds ago   Up 30 seconds (healthy)
+whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     34 seconds ago   Up 34 seconds (healthy)   127.0.0.1:55432->5432/tcp
+whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   34 seconds ago   Up 9 seconds (healthy)
+whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       34 seconds ago   Up 34 seconds (healthy)   127.0.0.1:56379->6379/tcp

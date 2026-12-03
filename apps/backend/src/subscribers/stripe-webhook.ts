@@ -22,10 +22,14 @@ export default async function stripeWebhookAudit({
   }
 
   const whatsapp = container.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
+  const providerObjectId = providerEvent.data?.object?.id
+  const matchingIntent = providerObjectId
+    ? await whatsapp.findIntentByPaymentIntent(providerObjectId)
+    : undefined
   const result = await whatsapp.recordStripeEvent({
     eventId: providerEvent.id,
     eventType: providerEvent.type,
-    intentId: providerEvent.data?.object?.id,
+    intentId: matchingIntent?.id,
     payload: providerEvent as Record<string, unknown>,
   })
 

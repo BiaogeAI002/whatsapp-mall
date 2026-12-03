@@ -13,6 +13,7 @@ export const WhatsAppInboxEvent = model
       .default("pending"),
     attempts: model.number().default(0),
     last_error: model.text().nullable(),
+    lease_until: model.dateTime().nullable(),
     processed_at: model.dateTime().nullable(),
   })
   .indexes([
@@ -21,7 +22,7 @@ export const WhatsAppInboxEvent = model
       unique: true,
     },
     {
-      on: ["processing_status"],
+      on: ["processing_status", "lease_until"],
     },
   ])
 

@@ -29,7 +29,10 @@ export default async function orderPlacedWhatsAppOutbox({
     }
     await whatsapp.updateOrderIntents({
       selector: { id: intentId },
-      data: { status: "completed" },
+      data: {
+        status: "completed",
+        completed_order_id: event.data.id,
+      },
     })
   }
 

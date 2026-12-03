@@ -7,8 +7,19 @@ export const WhatsAppStripeEvent = model
     event_type: model.text(),
     intent_id: model.text().nullable(),
     payload: model.json(),
-    status: model.enum(["received", "processed", "ignored", "failed"]).default("received"),
+    status: model
+      .enum(["received", "processing", "processed", "ignored", "failed", "dead"])
+      .default("received"),
+    attempts: model.number().default(0),
+    available_at: model.dateTime(),
+    lease_until: model.dateTime().nullable(),
     last_error: model.text().nullable(),
+    processed_at: model.dateTime().nullable(),
   })
+  .indexes([
+    {
+      on: ["status", "available_at"],
+    },
+  ])
 
 export default WhatsAppStripeEvent

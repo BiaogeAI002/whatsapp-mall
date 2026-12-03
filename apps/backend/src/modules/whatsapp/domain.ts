@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto"
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
 export type MetaOrderItem = {
   product_retailer_id: string
@@ -166,38 +166,50 @@ export function createCheckoutToken(
     cartId: string
     expiresAt: Date
   },
-  secret: string
+  secret: string,
+  nonce = randomBytes(18).toString("base64url")
 ): string {
   const payload = [
     input.intentId,
     input.cartId,
     Math.floor(input.expiresAt.getTime() / 1000).toString(),
+    nonce,
   ].join(".")
   return `${payload}.${sign(payload, secret)}`
+}
+
+export function hashCheckoutNonce(nonce: string): string {
+  return createHash("sha256").update(nonce).digest("hex")
+}
+
+export function hashRecipient(value: string, secret: string): string {
+  return createHmac("sha256", secret).update(value).digest("hex").slice(0, 24)
 }
 
 export function verifyCheckoutToken(
   token: string,
   secret: string,
-  now = new Date()
+  now = new Date(),
+  allowExpired = false
 ):
   | {
       ok: true
       intentId: string
       cartId: string
       expiresAt: Date
+      nonce: string
     }
   | {
       ok: false
       reason: "malformed" | "invalid_signature" | "expired"
     } {
   const parts = token.split(".")
-  if (parts.length !== 4) {
+  if (parts.length !== 5) {
     return { ok: false, reason: "malformed" }
   }
 
-  const payload = parts.slice(0, 3).join(".")
-  const received = Buffer.from(parts[3], "base64url")
+  const payload = parts.slice(0, 4).join(".")
+  const received = Buffer.from(parts[4], "base64url")
   const expected = Buffer.from(sign(payload, secret), "base64url")
   if (
     received.length !== expected.length ||
@@ -207,7 +219,10 @@ export function verifyCheckoutToken(
   }
 
   const expiresAt = new Date(Number(parts[2]) * 1000)
-  if (!Number.isFinite(expiresAt.getTime()) || expiresAt <= now) {
+  if (
+    !Number.isFinite(expiresAt.getTime()) ||
+    (!allowExpired && expiresAt <= now)
+  ) {
     return { ok: false, reason: "expired" }
   }
 
@@ -216,5 +231,6 @@ export function verifyCheckoutToken(
     intentId: parts[0],
     cartId: parts[1],
     expiresAt,
+    nonce: parts[3],
   }
 }

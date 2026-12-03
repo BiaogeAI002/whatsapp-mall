@@ -1,26 +1,16 @@
-
+{"received":true,"events":[{"event_id":"01M8XSFPK307KT321PE980CW4C","duplicate":false}]}
 > @whatsapp-mall/backend@0.0.1 quotes:expire /app/apps/backend
-> medusa exec ./src/scripts/expire-quotes.ts 2026-12-03T10:34:52Z
+> medusa exec ./src/scripts/expire-quotes.ts
 
 [32minfo[39m:    Executing script at ./src/scripts/expire-quotes.ts...
-[32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+nod_8acb7f267fff9e3af807b77018e82780/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
-[32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+node@20.1_03fdf179a148698393f539d7b3ef49b1/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
+[32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
+[32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
 [33mwarn[39m:    Local Event Bus installed. This is not recommended for production.
-[32minfo[39m:    Locking module: Using "in-memory" as default.
-[32minfo[39m:    No workflow to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+nod_8acb7f267fff9e3af807b77018e82780/node_modules/@medusajs/draft-order/.medusa/server/src/workflows. skipped.
-[32minfo[39m:    No subscriber to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+nod_8acb7f267fff9e3af807b77018e82780/node_modules/@medusajs/draft-order/.medusa/server/src/subscribers. skipped.
-[32minfo[39m:    No subscriber to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+node@20.1_03fdf179a148698393f539d7b3ef49b1/node_modules/@medusajs/cloud/.medusa/server/src/subscribers. skipped.
-[32minfo[39m:    Expired WhatsApp quote 01M8XQH8AJWDRJWT7KE2WFPA2T.
-{"event":"whatsapp.quotes.expired","now":"2026-12-03T10:34:52.000Z","expired":["01M8XQH8AJWDRJWT7KE2WFPA2T"]}
+[32minfo[39m:    Connection to Redis in "locking-redis" provider established
+[32minfo[39m:    No workflow to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/workflows. skipped.
+[32minfo[39m:    No subscriber to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/subscribers. skipped.
+[32minfo[39m:    No subscriber to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/subscribers. skipped.
+{"event":"whatsapp.quotes.expired","now":"2026-12-03T11:09:01.103Z","expired":[]}
 [32minfo[39m:    Finished executing script.
-      message_id      |  status
-----------------------+-----------
- wamid.t01.order.0001 | completed
- wamid.t01.order.0002 | expired
-(2 rows)
-
-        external_id         |         deleted_at
-----------------------------+----------------------------
- 01M8XQH5BVQ62E0Q1D0HYT3WX0 | 2026-12-03 10:34:49.77+00
- 01M8XQH8AJWDRJWT7KE2WFPA2T | 2026-12-03 10:34:54.745+00
-(2 rows)
+expiry_intent=expired|cart=NULL
+expired_outbox=pending

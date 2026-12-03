@@ -1,0 +1,11 @@
+services:
+  backend:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-medusa_local_only}@localhost:55432/${POSTGRES_DB:-whatsapp_mall}
+      REDIS_URL: redis://localhost:56379
+
+  storefront:
+    network_mode: host
+    ports: !reset []

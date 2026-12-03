@@ -39,6 +39,10 @@ type OutboxInput = {
   availableAt?: Date
 }
 
+const INBOX_LEASE_MS = 2 * 60 * 1000
+const OUTBOX_LEASE_MS = 90 * 1000
+const CHECKOUT_NONCE_RETRY_MS = 60 * 1000
+
 class WhatsAppModuleService extends MedusaService({
   InboxEvent: WhatsAppInboxEvent,
   OrderIntent: WhatsAppOrderIntent,
@@ -216,6 +220,7 @@ class WhatsAppModuleService extends MedusaService({
       cartTotal: number
       reservationIds: string[]
       checkoutUrl: string
+      checkoutNonceHash: string
     },
     @MedusaContext() sharedContext?: DbContext
   ) {
@@ -227,6 +232,7 @@ class WhatsAppModuleService extends MedusaService({
           recalculated_total: input.cartTotal,
           reservation_ids: input.reservationIds,
           checkout_url: input.checkoutUrl,
+          checkout_nonce_hash: input.checkoutNonceHash,
           status: "ready",
         },
       },
@@ -253,6 +259,156 @@ class WhatsAppModuleService extends MedusaService({
   }
 
   @InjectManager()
+  async recordOrderIntentProgress(
+    input: {
+      intentId: string
+      cartId: string | null
+      reservationIds: string[]
+    },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: { id: input.intentId, status: "pending" },
+        data: {
+          cart_id: input.cartId,
+          reservation_ids: input.reservationIds,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async clearOrderIntentResources(
+    intentId: string,
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: { id: intentId, status: ["pending", "ready", "failed"] },
+        data: {
+          cart_id: null,
+          reservation_ids: [],
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async recordPaymentSession(
+    input: {
+      intentId: string
+      paymentSessionId: string
+      stripePaymentIntentId?: string
+    },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: { id: input.intentId, status: "ready" },
+        data: {
+          payment_session_id: input.paymentSessionId,
+          stripe_payment_intent_id: input.stripePaymentIntentId,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async markOrderIntentCompleted(
+    input: { intentId: string; orderId: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: { id: input.intentId },
+        data: {
+          status: "completed",
+          completed_order_id: input.orderId,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async findIntentByPaymentIntent(
+    paymentIntentId: string,
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    const [intent] = await this.listOrderIntents(
+      { stripe_payment_intent_id: paymentIntentId },
+      { take: 1 },
+      sharedContext
+    )
+    return intent
+  }
+
+  @InjectManager()
+  async claimCheckoutNonce(
+    input: {
+      intentId: string
+      nonceHash: string
+      now?: Date
+    },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    if (!sharedContext?.manager) {
+      return false
+    }
+
+    const now = input.now ?? new Date()
+    const staleClaim = new Date(now.getTime() - CHECKOUT_NONCE_RETRY_MS)
+    const rows = await sharedContext.manager.execute(
+      `update "whatsapp_order_intent"
+       set "checkout_nonce_consumed_at" = ?,
+           "updated_at" = now()
+       where "id" = ?
+         and "status" = 'ready'
+         and "checkout_nonce_hash" = ?
+         and (
+           "checkout_nonce_consumed_at" is null
+           or (
+             "checkout_nonce_consumed_at" <= ?
+             and "payment_session_id" is null
+           )
+         )
+         and "expires_at" > ?
+         and "deleted_at" is null
+       returning "id"`,
+      [now, input.intentId, input.nonceHash, staleClaim, now]
+    )
+    return rows.length > 0
+  }
+
+  @InjectManager()
+  async releaseCheckoutNonce(
+    input: { intentId: string; nonceHash: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    if (!sharedContext?.manager) {
+      return
+    }
+
+    // A failed provider call must not burn the one-time checkout token. The
+    // release is conditional on no session being stored so a concurrent success
+    // can never be reopened for a second PaymentIntent.
+    await sharedContext.manager.execute(
+      `update "whatsapp_order_intent"
+       set "checkout_nonce_consumed_at" = null,
+           "updated_at" = now()
+       where "id" = ?
+         and "checkout_nonce_hash" = ?
+         and "payment_session_id" is null
+         and "deleted_at" is null`,
+      [input.intentId, input.nonceHash]
+    )
+  }
+
+  @InjectManager()
   async markInboxProcessed(
     input: { eventId: string; status: "processed" | "failed" | "ignored"; error?: string },
     @MedusaContext() sharedContext?: DbContext
@@ -263,6 +419,7 @@ class WhatsAppModuleService extends MedusaService({
         data: {
           processing_status: input.status,
           processed_at: new Date(),
+          lease_until: null,
           last_error: input.error,
         },
       },
@@ -279,18 +436,26 @@ class WhatsAppModuleService extends MedusaService({
       return false
     }
 
-    // Claiming is one conditional UPDATE, so the HTTP fast-path processor and
-    // the scheduled retry worker cannot both create a Cart for the same inbox row.
+    // Claiming is one conditional UPDATE, so both the HTTP fast-path processor
+    // and the retry worker are serialized. An expired lease is reclaimable when
+    // a process crashes after claim but before it records the terminal state.
     const claimed = await sharedContext.manager.execute(
       `update "whatsapp_inbox_event"
        set "processing_status" = 'processing',
            "attempts" = "attempts" + 1,
+           "lease_until" = now() + (? * interval '1 millisecond'),
            "updated_at" = now()
        where "id" = ?
-         and "processing_status" = 'pending'
+         and (
+           "processing_status" = 'pending'
+           or (
+             "processing_status" = 'processing'
+             and ("lease_until" is null or "lease_until" <= now())
+           )
+         )
          and "deleted_at" is null
        returning "id"`,
-      [eventId]
+      [INBOX_LEASE_MS, eventId]
     )
 
     return claimed.length > 0
@@ -390,19 +555,33 @@ class WhatsAppModuleService extends MedusaService({
       return { event: existing, duplicate: true }
     }
 
-    const [event] = await this.createOutboxEvents(
-      [
-        {
-          event_key: input.eventKey,
-          topic: input.topic,
-          payload: input.payload,
-          status: "pending",
-          available_at: input.availableAt ?? new Date(),
-        },
-      ],
-      sharedContext
-    )
-    return { event, duplicate: false }
+    try {
+      const [event] = await this.createOutboxEvents(
+        [
+          {
+            event_key: input.eventKey,
+            topic: input.topic,
+            payload: input.payload,
+            status: "pending",
+            available_at: input.availableAt ?? new Date(),
+          },
+        ],
+        sharedContext
+      )
+      return { event, duplicate: false }
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error
+      }
+      const [event] = await this.listOutboxEvents(
+        { event_key: input.eventKey },
+        { take: 1 }
+      )
+      if (!event) {
+        throw error
+      }
+      return { event, duplicate: true }
+    }
   }
 
   @InjectManager()
@@ -421,22 +600,47 @@ class WhatsAppModuleService extends MedusaService({
       sharedContext
     )
     if (existing) {
+      if (!existing.intent_id && input.intentId) {
+        const [linked] = await this.updateStripeEvents(
+          {
+            selector: { id: existing.id },
+            data: { intent_id: input.intentId },
+          },
+          sharedContext
+        )
+        return { event: linked, duplicate: true }
+      }
       return { event: existing, duplicate: true }
     }
 
-    const [event] = await this.createStripeEvents(
-      [
-        {
-          stripe_event_id: input.eventId,
-          event_type: input.eventType,
-          intent_id: input.intentId,
-          payload: input.payload,
-          status: "received",
-        },
-      ],
-      sharedContext
-    )
-    return { event, duplicate: false }
+    try {
+      const [event] = await this.createStripeEvents(
+        [
+          {
+            stripe_event_id: input.eventId,
+            event_type: input.eventType,
+            intent_id: input.intentId,
+            payload: input.payload,
+            status: "received",
+            available_at: new Date(),
+          },
+        ],
+        sharedContext
+      )
+      return { event, duplicate: false }
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error
+      }
+      const [event] = await this.listStripeEvents(
+        { stripe_event_id: input.eventId },
+        { take: 1 }
+      )
+      if (!event) {
+        throw error
+      }
+      return { event, duplicate: true }
+    }
   }
 
   @InjectManager()
@@ -444,24 +648,268 @@ class WhatsAppModuleService extends MedusaService({
     limit = 20,
     @MedusaContext() sharedContext?: DbContext
   ) {
-    return this.listInboxEvents(
-      { processing_status: "pending" },
-      { take: limit, order: { created_at: "ASC" } },
+    if (!sharedContext?.manager) {
+      return []
+    }
+
+    // Live processing rows are excluded; only pending work and leases whose
+    // owner died are returned, so a concurrency burst cannot starve the queue.
+    const rows = await sharedContext.manager.execute(
+      `select "id"
+       from "whatsapp_inbox_event"
+       where "deleted_at" is null
+         and (
+           "processing_status" = 'pending'
+           or (
+             "processing_status" = 'processing'
+             and ("lease_until" is null or "lease_until" <= now())
+           )
+         )
+       order by "created_at" asc
+       limit ?`,
+      [limit]
+    )
+    if (!rows.length) {
+      return []
+    }
+
+    const events = await this.listInboxEvents(
+      { id: rows.map((row: { id: string }) => row.id) },
+      undefined,
+      sharedContext
+    )
+    const byId = new Map(events.map((event) => [event.id, event]))
+    return rows
+      .map((row: { id: string }) => byId.get(row.id))
+      .filter((event): event is NonNullable<typeof event> => Boolean(event))
+  }
+
+  @InjectManager()
+  async claimOutboxEvents(
+    limit = 20,
+    now = new Date(),
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    if (!sharedContext?.manager) {
+      return []
+    }
+
+    // A worker can die after exhausting its final attempt but before writing
+    // the terminal state. Reaping that abandoned lease prevents a permanent
+    // processing row that no future claim is allowed to select.
+    await sharedContext.manager.execute(
+      `update "whatsapp_outbox_event"
+       set "status" = 'dead',
+           "lease_until" = null,
+           "last_error" = coalesce("last_error", 'Lease expired after final attempt.'),
+           "updated_at" = now()
+       where "deleted_at" is null
+         and "status" = 'processing'
+         and "lease_until" <= ?
+         and "attempts" >= 5`,
+      [now]
+    )
+
+    const rows = await sharedContext.manager.execute(
+      `with candidates as (
+         select "id"
+         from "whatsapp_outbox_event"
+         where "deleted_at" is null
+           and "attempts" < 5
+           and "available_at" <= ?
+           and (
+             "status" in ('pending', 'failed')
+             or ("status" = 'processing' and "lease_until" <= ?)
+           )
+         order by "available_at" asc
+         limit ?
+         for update skip locked
+       )
+       update "whatsapp_outbox_event" event
+       set "status" = 'processing',
+           "attempts" = event."attempts" + 1,
+           "lease_until" = ?,
+           "updated_at" = now()
+       from candidates
+       where event."id" = candidates."id"
+       returning event."id", event."topic", event."payload", event."attempts"`,
+      [now, now, limit, new Date(now.getTime() + OUTBOX_LEASE_MS)]
+    )
+    return rows
+  }
+
+  @InjectManager()
+  async markOutboxSent(
+    eventId: string,
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOutboxEvents(
+      {
+        selector: { id: eventId, status: "processing" },
+        data: {
+          status: "sent",
+          sent_at: new Date(),
+          lease_until: null,
+          last_error: null,
+        },
+      },
       sharedContext
     )
   }
 
   @InjectManager()
-  async pendingOutboxEvents(
-    limit = 20,
+  async markOutboxRetry(
+    input: {
+      eventId: string
+      error: string
+      maxAttempts?: number
+      now?: Date
+    },
     @MedusaContext() sharedContext?: DbContext
   ) {
-    return this.listOutboxEvents(
+    const maxAttempts = input.maxAttempts ?? 5
+    const now = input.now ?? new Date()
+    const [event] = await this.listOutboxEvents(
+      { id: input.eventId },
+      { take: 1 },
+      sharedContext
+    )
+    if (!event) {
+      return
+    }
+
+    const exhausted = event.attempts >= maxAttempts
+    const backoffMs = Math.min(15 * 60 * 1000, 5000 * 2 ** (event.attempts - 1))
+    return this.updateOutboxEvents(
       {
-        status: "pending",
-        available_at: { $lte: new Date() },
+        selector: { id: event.id, status: "processing" },
+        data: {
+          status: exhausted ? "dead" : "failed",
+          available_at: new Date(now.getTime() + backoffMs),
+          lease_until: null,
+          last_error: input.error,
+        },
       },
-      { take: limit, order: { created_at: "ASC" } },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async claimStripeEvents(
+    limit = 20,
+    now = new Date(),
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    if (!sharedContext?.manager) {
+      return []
+    }
+    await sharedContext.manager.execute(
+      `update "whatsapp_stripe_event"
+       set "status" = 'dead',
+           "lease_until" = null,
+           "last_error" = coalesce("last_error", 'Lease expired after final attempt.'),
+           "updated_at" = now()
+       where "deleted_at" is null
+         and "status" = 'processing'
+         and "lease_until" <= ?
+         and "attempts" >= 8`,
+      [now]
+    )
+    return sharedContext.manager.execute(
+      `with candidates as (
+         select "id"
+         from "whatsapp_stripe_event"
+         where "deleted_at" is null
+           and "attempts" < 8
+           and "available_at" <= ?
+           and (
+             "status" in ('received', 'failed')
+             or ("status" = 'processing' and "lease_until" <= ?)
+           )
+         order by "available_at" asc
+         limit ?
+         for update skip locked
+       )
+       update "whatsapp_stripe_event" event
+       set "status" = 'processing',
+           "attempts" = event."attempts" + 1,
+           "lease_until" = ?,
+           "updated_at" = now()
+       from candidates
+       where event."id" = candidates."id"
+       returning event."id", event."stripe_event_id", event."event_type",
+                 event."intent_id", event."attempts"`,
+      [now, now, limit, new Date(now.getTime() + OUTBOX_LEASE_MS)]
+    )
+  }
+
+  @InjectManager()
+  async linkStripeEventIntent(
+    input: { eventId: string; intentId: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateStripeEvents(
+      {
+        selector: { id: input.eventId },
+        data: { intent_id: input.intentId },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async markStripeEventProcessed(
+    eventId: string,
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateStripeEvents(
+      {
+        selector: { id: eventId, status: "processing" },
+        data: {
+          status: "processed",
+          processed_at: new Date(),
+          lease_until: null,
+          last_error: null,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async markStripeEventRetry(
+    input: {
+      eventId: string
+      error: string
+      ignored?: boolean
+      maxAttempts?: number
+      now?: Date
+    },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    const maxAttempts = input.maxAttempts ?? 8
+    const now = input.now ?? new Date()
+    const [event] = await this.listStripeEvents(
+      { id: input.eventId },
+      { take: 1 },
+      sharedContext
+    )
+    if (!event) {
+      return
+    }
+    const exhausted = !input.ignored && event.attempts >= maxAttempts
+    const backoffMs = Math.min(15 * 60 * 1000, 5000 * 2 ** (event.attempts - 1))
+    return this.updateStripeEvents(
+      {
+        selector: { id: event.id, status: "processing" },
+        data: {
+          status: input.ignored ? "ignored" : exhausted ? "dead" : "failed",
+          available_at: new Date(now.getTime() + backoffMs),
+          lease_until: null,
+          last_error: input.error,
+          processed_at: input.ignored ? now : null,
+        },
+      },
       sharedContext
     )
   }
@@ -471,8 +919,17 @@ function isUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== "object") {
     return false
   }
-  const candidate = error as { code?: string; cause?: { code?: string } }
-  return candidate.code === "23505" || candidate.cause?.code === "23505"
+  const candidate = error as {
+    code?: string
+    message?: string
+    cause?: { code?: string; message?: string }
+  }
+  return (
+    candidate.code === "23505" ||
+    candidate.cause?.code === "23505" ||
+    /already exists\.$/i.test(candidate.message ?? "") ||
+    /already exists\.$/i.test(candidate.cause?.message ?? "")
+  )
 }
 
 export default WhatsAppModuleService

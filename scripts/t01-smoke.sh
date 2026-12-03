@@ -3,11 +3,16 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 compose_file="$repo_root/infra/compose.yml"
+compose_local_file="$repo_root/infra/compose.local.yml"
 fixture="$repo_root/apps/backend/src/modules/whatsapp/__tests__/fixtures/meta-order-webhook.json"
 postgres_container="whatsapp-mall-t01-postgres-1"
 
 psql_value() {
   docker exec "$postgres_container" psql -U medusa -d whatsapp_mall -Atc "$1"
+}
+
+compose() {
+  docker compose -f "$compose_file" -f "$compose_local_file" "$@"
 }
 
 curl --fail --silent http://localhost:9000/health >/dev/null
@@ -90,4 +95,4 @@ done
 printf 'order_confirmation_outbox=%s\n' "$outbox_status"
 psql_value "select 'intent_after_order=' || status from whatsapp_order_intent order by created_at desc limit 1; select 'active_reservations_after_order=' || count(*) from reservation_item where external_id is not null and deleted_at is null;"
 
-docker compose -f "$compose_file" ps
+compose ps

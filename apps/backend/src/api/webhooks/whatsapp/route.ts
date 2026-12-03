@@ -80,6 +80,21 @@ export async function POST(
   const payload = req.body as MetaPayload
   const instanceId = process.env.INSTANCE_ID || "local-t01"
   const messages = extractOfficialOrderMessages(payload, instanceId)
+  const expectedWabaId = process.env.WHATSAPP_WABA_ID
+  const expectedPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID
+  if (
+    messages.some(
+      (message) =>
+        (expectedWabaId && message.wabaId !== expectedWabaId) ||
+        (expectedPhoneNumberId &&
+          message.phoneNumberId !== expectedPhoneNumberId)
+    )
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.UNAUTHORIZED,
+      "WhatsApp WABA or phone number does not match this instance."
+    )
+  }
   const whatsapp = req.scope.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
   const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER)
   const recorded: Array<{ event_id: string; duplicate: boolean }> = []

@@ -369,6 +369,7 @@
           "comment": null,
           "enumItems": [
             "pending",
+            "processing",
             "processed",
             "failed",
             "ignored"
@@ -406,6 +407,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "processed_at": {
           "name": "processed_at",
@@ -494,13 +511,13 @@
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_whatsapp_inbox_event_instance_id_waba_id_message_id_unique\" ON \"whatsapp_inbox_event\" (\"instance_id\", \"waba_id\", \"message_id\") WHERE deleted_at IS NULL"
         },
         {
-          "keyName": "IDX_whatsapp_inbox_event_processing_status",
+          "keyName": "IDX_whatsapp_inbox_event_processing_status_lease_until",
           "columnNames": [],
           "composite": false,
           "constraint": false,
           "primary": false,
           "unique": false,
-          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_whatsapp_inbox_event_processing_status\" ON \"whatsapp_inbox_event\" (\"processing_status\") WHERE deleted_at IS NULL"
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_whatsapp_inbox_event_processing_status_lease_until\" ON \"whatsapp_inbox_event\" (\"processing_status\", \"lease_until\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "whatsapp_inbox_event_pkey",
@@ -759,6 +776,86 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "checkout_nonce_hash": {
+          "name": "checkout_nonce_hash",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "checkout_nonce_consumed_at": {
+          "name": "checkout_nonce_consumed_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "payment_session_id": {
+          "name": "payment_session_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "stripe_payment_intent_id": {
+          "name": "stripe_payment_intent_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "completed_order_id": {
+          "name": "completed_order_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "expires_at": {
           "name": "expires_at",
           "type": "timestamptz",
@@ -916,6 +1013,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_whatsapp_order_intent_cart_id\" ON \"whatsapp_order_intent\" (\"cart_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_whatsapp_order_intent_stripe_payment_intent_id_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_whatsapp_order_intent_stripe_payment_intent_id_unique\" ON \"whatsapp_order_intent\" (\"stripe_payment_intent_id\") WHERE stripe_payment_intent_id IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "whatsapp_order_intent_pkey",
@@ -1515,11 +1621,61 @@
           "comment": null,
           "enumItems": [
             "received",
+            "processing",
             "processed",
             "ignored",
-            "failed"
+            "failed",
+            "dead"
           ],
           "mappedType": "enum"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "available_at": {
+          "name": "available_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "lease_until": {
+          "name": "lease_until",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "last_error": {
           "name": "last_error",
@@ -1536,6 +1692,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "created_at": {
           "name": "created_at",
@@ -1606,6 +1778,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_whatsapp_stripe_event_deleted_at\" ON \"whatsapp_stripe_event\" (\"deleted_at\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_whatsapp_stripe_event_status_available_at",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_whatsapp_stripe_event_status_available_at\" ON \"whatsapp_stripe_event\" (\"status\", \"available_at\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "whatsapp_stripe_event_pkey",

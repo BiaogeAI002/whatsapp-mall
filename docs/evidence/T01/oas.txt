@@ -1,6 +1,4 @@
-oas_version=2.23.1
-project_paths=/store/whatsapp/checkout/{token},/store/whatsapp/checkout/{token}/payment-session,/webhooks/whatsapp
-5992957 apps/backend/oas/combined.oas.json
-7ad094fdb7c30b2c8844220e73c2d6227923c74f58a88813b5bb76956dcbe1a4  apps/backend/oas/combined.oas.json
-c7791980564218475815372c535938a9b6b566f378c8b53a253950f32077cbda  apps/backend/oas/upstream/admin-2.23.0.yaml.gz
-148770a0bc736a9560b1dfcf488984a15f4b01c1d48d4a9eaf102dac9d2f8817  apps/backend/oas/upstream/store-2.23.0.yaml.gz
+runtime_medusa_version=2.23.0
+oas_info_version=2.23.0
+custom_paths=3
+d004385e2b6068be5602aec429133d49cbf8a35e5150bc30951f85dfc4eed19c  apps/backend/oas/combined.oas.json

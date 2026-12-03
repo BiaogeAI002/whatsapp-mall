@@ -16,11 +16,9 @@ const {
 } = require("@medusajs/medusa-oas-cli/dist/utils/merge-oas")
 const { validate } = require("@readme/openapi-parser")
 
-// Medusa 2.23.1 does not publish a versioned OAS artifact, while 2.23.0 does.
-// Patch releases in this range have no public REST contract changes, so use the
-// last published immutable spec and stamp the installed patch version ourselves.
-const upstreamVersion = process.env.MEDUSA_OAS_UPSTREAM_VERSION || "2.23.0"
-const installedVersion = "2.23.1"
+const installedVersion = require("@medusajs/medusa/package.json").version
+const upstreamVersion =
+  process.env.MEDUSA_OAS_UPSTREAM_VERSION || installedVersion
 const outputDir = path.resolve(process.argv[2] || path.join("oas"))
 const baseUrl = "https://docs.medusajs.com/api/download"
 

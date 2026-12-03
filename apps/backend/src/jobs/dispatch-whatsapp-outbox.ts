@@ -12,21 +12,22 @@ export default async function dispatchWhatsAppOutboxJob(
 ) {
   const whatsapp = container.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
   const provider = resolveProvider(container)
-  const events = await whatsapp.pendingOutboxEvents(20)
+  const events = (await whatsapp.claimOutboxEvents(
+    20
+  )) as unknown as Array<{
+    id: string
+    topic: string
+    payload: Record<string, unknown>
+    attempts: number
+  }>
 
   for (const event of events) {
-    const payload = event.payload as Record<string, unknown>
+    const payload = event.payload
     if (
       event.topic !== "whatsapp.checkout_link.ready" &&
       event.topic !== "whatsapp.order_confirmation"
     ) {
-      await whatsapp.updateOutboxEvents({
-        selector: { id: event.id },
-        data: {
-          status: "sent",
-          sent_at: new Date(),
-        },
-      })
+      await whatsapp.markOutboxSent(event.id)
       continue
     }
 
@@ -50,22 +51,11 @@ export default async function dispatchWhatsAppOutboxJob(
                 order_id: String(payload.order_id ?? ""),
               },
       })
-      await whatsapp.updateOutboxEvents({
-        selector: { id: event.id },
-        data: {
-          status: "sent",
-          sent_at: new Date(),
-          attempts: event.attempts + 1,
-        },
-      })
+      await whatsapp.markOutboxSent(event.id)
     } catch (error) {
-      await whatsapp.updateOutboxEvents({
-        selector: { id: event.id },
-        data: {
-          status: "failed",
-          attempts: event.attempts + 1,
-          last_error: error instanceof Error ? error.message : String(error),
-        },
+      await whatsapp.markOutboxRetry({
+        eventId: event.id,
+        error: error instanceof Error ? error.message : String(error),
       })
     }
   }

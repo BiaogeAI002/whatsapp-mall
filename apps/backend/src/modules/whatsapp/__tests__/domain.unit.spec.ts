@@ -3,6 +3,7 @@ import officialPayload from "./fixtures/meta-order-webhook.json"
 import {
   createCheckoutToken,
   extractOfficialOrderMessages,
+  hashRecipient,
   makeIntentKey,
   verifyCheckoutToken,
   verifyMetaSignature,
@@ -71,6 +72,15 @@ describe("Meta WhatsApp webhook contract", () => {
       "instance-a:waba-a:message-a"
     )
   })
+
+  it("hashes recipient PII with a keyed HMAC", () => {
+    const first = hashRecipient("customer-key", "recipient-secret-a")
+    const second = hashRecipient("customer-key", "recipient-secret-b")
+
+    expect(first).toMatch(/^[a-f0-9]{24}$/)
+    expect(first).not.toBe(second)
+    expect(first).not.toContain(Buffer.from("customer-key").toString("hex"))
+  })
 })
 
 describe("checkout token", () => {
@@ -90,6 +100,7 @@ describe("checkout token", () => {
       intentId: "intent-1",
       cartId: "cart-1",
       expiresAt,
+      nonce: token.split(".")[3],
     })
   })
 
@@ -109,5 +120,28 @@ describe("checkout token", () => {
         new Date("2026-12-03T12:00:00.000Z")
       )
     ).toEqual({ ok: false, reason: "invalid_signature" })
+  })
+
+  it("can verify a completed checkout after its payment window expires", () => {
+    const token = createCheckoutToken(
+      { intentId: "intent-1", cartId: "cart-1", expiresAt },
+      secret,
+      "fixed-nonce"
+    )
+
+    expect(
+      verifyCheckoutToken(
+        token,
+        secret,
+        new Date("2026-12-03T12:31:00.000Z"),
+        true
+      )
+    ).toEqual({
+      ok: true,
+      intentId: "intent-1",
+      cartId: "cart-1",
+      expiresAt,
+      nonce: "fixed-nonce",
+    })
   })
 })

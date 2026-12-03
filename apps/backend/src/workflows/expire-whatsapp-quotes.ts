@@ -1,5 +1,11 @@
-import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import type {
+  ICartModuleService,
+  MedusaContainer,
+} from "@medusajs/framework/types"
+import {
+  ContainerRegistrationKeys,
+  Modules,
+} from "@medusajs/framework/utils"
 import { deleteReservationsWorkflow } from "@medusajs/medusa/core-flows"
 import { WHATSAPP_MODULE } from "../modules/whatsapp"
 import type WhatsAppModuleService from "../modules/whatsapp/service"
@@ -13,10 +19,11 @@ export async function expirePendingWhatsAppQuotes(
   now = new Date()
 ) {
   const whatsapp = container.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
+  const carts = container.resolve<ICartModuleService>(Modules.CART)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
-  const intents = await whatsapp.listOrderIntents(
+  const expiredIntents = await whatsapp.listOrderIntents(
     {
-      status: "ready",
+      status: ["pending", "ready"],
       expires_at: { $lte: now },
     },
     {
@@ -24,6 +31,14 @@ export async function expirePendingWhatsAppQuotes(
       order: { expires_at: "ASC" },
     }
   )
+  const failedIntents = await whatsapp.listOrderIntents(
+    { status: "failed" },
+    {
+      take: 20,
+      order: { updated_at: "ASC" },
+    }
+  )
+  const intents = [...failedIntents, ...expiredIntents]
 
   for (const intent of intents) {
     if (intent.reservation_ids.length) {
@@ -31,20 +46,29 @@ export async function expirePendingWhatsAppQuotes(
         input: { ids: intent.reservation_ids },
       })
     }
+    if (intent.cart_id) {
+      // An expired quote must not leave a reusable Cart that can still be
+      // completed after its reservation window has elapsed.
+      await carts.deleteCarts([intent.cart_id])
+    }
 
-    await whatsapp.updateOrderIntents({
-      selector: { id: intent.id },
-      data: { status: "expired" },
-    })
-    await whatsapp.enqueueOutbox({
-      eventKey: `quote-expired:${intent.id}`,
-      topic: "whatsapp.quote_expired",
-      payload: {
-        order_intent_id: intent.id,
-        cart_id: intent.cart_id,
-      },
-    })
-    logger.info(`Expired WhatsApp quote ${intent.id}.`)
+    await whatsapp.clearOrderIntentResources(intent.id)
+
+    if (intent.status !== "failed") {
+      await whatsapp.updateOrderIntents({
+        selector: { id: intent.id, status: intent.status },
+        data: { status: "expired" },
+      })
+      await whatsapp.enqueueOutbox({
+        eventKey: `quote-expired:${intent.id}`,
+        topic: "whatsapp.quote_expired",
+        payload: {
+          order_intent_id: intent.id,
+          cart_id: intent.cart_id,
+        },
+      })
+      logger.info(`Expired WhatsApp quote ${intent.id}.`)
+    }
   }
 
   return intents.map((intent) => intent.id)

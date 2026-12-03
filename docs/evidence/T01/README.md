@@ -6,8 +6,8 @@
 ## 一键启动
 
 ```bash
-docker compose -f infra/compose.yml up -d --build
-docker compose -f infra/compose.yml ps
+docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build
+docker compose -f infra/compose.yml -f infra/compose.local.yml ps
 ```
 
 服务入口：
@@ -28,10 +28,11 @@ docker compose -f infra/compose.yml ps
 2. 官方格式 WhatsApp order webhook 验签成功。
 3. 重复 webhook 被 Inbox 去重。
 4. order intent、Medusa Cart、库存预占和结账链接生成。
-5. 结账 token 可换取 Cart。
+5. 结账 token 可换取 Cart，金额保持 Medusa 主单位（€60）。
 6. 无 Stripe key 时 payment-session 返回明确 `503`。
-7. 本地 system/manual provider fallback 完成 Cart，生成 Order。
-8. `order.placed` 写入并派发订单确认 outbox。
+7. 本地 system/manual provider fallback 由服务端完成 Cart，生成 Order。
+8. `order.placed` 写回 `completed_order_id`，结账状态轮询可展示订单号。
+9. `order.placed` 写入并派发订单确认 outbox。
 
 ## 质量命令
 
@@ -39,6 +40,7 @@ docker compose -f infra/compose.yml ps
 pnpm typecheck
 pnpm lint
 pnpm --filter @whatsapp-mall/backend test
+DB_HOST=127.0.0.1 DB_PORT=55432 DB_USERNAME=medusa DB_PASSWORD=medusa_local_only pnpm --filter @whatsapp-mall/backend test:integration:modules
 pnpm --filter @whatsapp-mall/backend build
 pnpm --filter @whatsapp-mall/backend contracts:check
 pnpm --filter @whatsapp-mall/backend contracts:types
@@ -50,9 +52,14 @@ pnpm --filter @whatsapp-mall/storefront build
 - `smoke.log`：Compose 健康检查、webhook、幂等、Cart、Stripe 阻塞和订单 fallback 输出
 - `expiry.log`：注入业务时间后，过期报价被标记并释放库存
 - `invalid-signature.log`：非法 Meta webhook 签名返回 401
-- `quality.log`：typecheck、lint、unit test、build、contracts check 输出
+- `quality.log`：typecheck、lint、unit / module integration test、build、contracts check 输出
+- `integration-modules.log`：claim 并发、intent 去重、checkout nonce、Outbox dead letter、Stripe 去重
 - `docker-build.log`：Node 22.22.0 镜像、后端与结账页生产构建结果
 - `compose-ps.log`：四服务健康状态
+- `compose-base-config.log`：生产基础 Compose 配置，无 `network_mode: host`
+- `compose-config.log`：最终本地 Compose 合并配置，端口绑定和 local host-network override
+- `production-guard.log`：生产 secret、unsigned payload、`INSTANCE_ID` 启动断言
+- `checkout-eur60.png`：已完成订单页显示 Order ID 与 `€60.00`
 - `valkey.txt`：Valkey 版本和 AOF 状态
 - `meta-policy.md`：Meta order webhook 与 Business App 政策核实记录
 - `meta-order-webhook.txt` / `meta-catalog-overview.txt`：官方页面文本快照

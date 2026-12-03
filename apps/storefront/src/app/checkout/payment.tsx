@@ -7,11 +7,14 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js"
 import { loadStripe } from "@stripe/stripe-js"
-import { FormEvent, useMemo, useState } from "react"
+import { FormEvent, useEffect, useMemo, useState } from "react"
+import { formatAmount } from "../../lib/format-amount"
 
 type Checkout = {
   intent_id: string
   cart_id: string
+  status: "ready" | "completed"
+  order_id?: string | null
   currency_code: string
   total: number
   expires_at: string
@@ -53,6 +56,49 @@ export function CheckoutClient({ token }: { token: string }) {
     []
   )
 
+  useEffect(() => {
+    // Stripe returns 3DS customers to this URL. Loading on mount makes the
+    // server-confirmed order visible without relying on the original tab's JS
+    // state; a return URL keeps polling while the provider webhook completes.
+    let active = true
+    async function resumeAfterRedirect() {
+      const loaded = await loadCheckout()
+      const returnedFromStripe = new URLSearchParams(
+        window.location.search
+      ).has("payment_intent")
+      if (!returnedFromStripe || loaded?.status === "completed") {
+        return
+      }
+
+      for (let attempt = 0; active && attempt < 20; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        try {
+          const response = await fetch(
+            `${backendUrl}/store/whatsapp/checkout/${encodeURIComponent(token)}`,
+            { headers }
+          )
+          if (!response.ok) {
+            continue
+          }
+          const data = await response.json()
+          if (active) {
+            setCheckout(data.checkout)
+          }
+          if (data.checkout?.status === "completed") {
+            return
+          }
+        } catch {
+          // A transient status read should not hide a paid order; keep polling
+          // until the server-side reconciler records the order.
+        }
+      }
+    }
+    void resumeAfterRedirect()
+    return () => {
+      active = false
+    }
+  }, [])
+
   async function loadCheckout() {
     setLoading(true)
     setError(undefined)
@@ -66,8 +112,10 @@ export function CheckoutClient({ token }: { token: string }) {
         throw new Error(data.message ?? data.code ?? "Unable to load checkout.")
       }
       setCheckout(data.checkout)
+      return data.checkout as Checkout
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
+      return undefined
     } finally {
       setLoading(false)
     }
@@ -104,6 +152,21 @@ export function CheckoutClient({ token }: { token: string }) {
         <button disabled={loading} onClick={loadCheckout} style={buttonStyle}>
           {loading ? "Loading…" : "Load secure checkout"}
         </button>
+      </div>
+    )
+  }
+
+  if (checkout.status === "completed") {
+    return (
+      <div>
+        <h2>Order confirmed</h2>
+        <p>
+          Order ID: <strong>{checkout.order_id}</strong>
+        </p>
+        <p>
+          Paid total:{" "}
+          <strong>{formatAmount(checkout.total, checkout.currency_code)}</strong>
+        </p>
       </div>
     )
   }
@@ -146,7 +209,7 @@ export function CheckoutClient({ token }: { token: string }) {
         <ErrorMessage message="Stripe Payment Element is not configured. Set test-mode publishable and secret keys." />
       ) : (
         <Elements stripe={stripePromise} options={{ clientSecret: payment.client_secret }}>
-          <PaymentForm checkout={checkout} headers={headers} />
+          <PaymentForm checkout={checkout} headers={headers} token={token} />
         </Elements>
       )}
     </div>
@@ -156,9 +219,11 @@ export function CheckoutClient({ token }: { token: string }) {
 function PaymentForm({
   checkout,
   headers,
+  token,
 }: {
   checkout: Checkout
   headers: Record<string, string>
+  token: string
 }) {
   const stripe = useStripe()
   const elements = useElements()
@@ -186,16 +251,25 @@ function PaymentForm({
       return
     }
 
-    const completion = await fetch(
-      `${backendUrl}/store/carts/${checkout.cart_id}/complete`,
-      { method: "POST", headers }
-    )
-    const body = await completion.json()
-    if (!completion.ok || body.type !== "order") {
-      setMessage(body.error ?? "Payment authorized, but the cart could not be completed.")
-    } else {
-      setMessage(`Order created: ${body.order.id}`)
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      const statusResponse = await fetch(
+        `${backendUrl}/store/whatsapp/checkout/${encodeURIComponent(token)}`,
+        { headers }
+      )
+      if (!statusResponse.ok) {
+        continue
+      }
+      const statusBody = await statusResponse.json()
+      if (statusBody.checkout?.status === "completed") {
+        setMessage(`Order created: ${statusBody.checkout.order_id}`)
+        setLoading(false)
+        return
+      }
     }
+    setMessage(
+      "Payment received. The server is still confirming the order; this page can be closed safely."
+    )
     setLoading(false)
   }
 
@@ -237,11 +311,4 @@ const buttonStyle = {
   color: "#fff",
   fontWeight: 700,
   cursor: "pointer",
-}
-
-function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat("en", {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amount / 100)
 }

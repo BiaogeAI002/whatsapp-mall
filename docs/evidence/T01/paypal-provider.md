@@ -21,7 +21,7 @@ npm 未发现 Medusa v2 官方 PayPal payment provider。
 - 不接入 PayPal。
 - 不把社区包视为官方兼容性保证。
 - 进入 MVP 前单独验证：
-  - 与 Medusa `2.23.1` 的 API/工作流兼容性
+  - 与 Medusa `2.23.0` 的 API/工作流兼容性
   - PaymentIntent/Order 状态映射
   - webhook 验签与幂等
   - 全额/部分退款

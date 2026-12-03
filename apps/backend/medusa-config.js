@@ -1,7 +1,70 @@
-const { loadEnv, defineConfig } = require("@medusajs/framework/utils")
+const {
+  loadEnv,
+  defineConfig,
+  MedusaError,
+} = require("@medusajs/framework/utils")
 const path = require("node:path")
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
+
+function assertProductionConfiguration() {
+  if (process.env.NODE_ENV !== "production") {
+    return
+  }
+
+  const requiredSecrets = [
+    "JWT_SECRET",
+    "COOKIE_SECRET",
+    "WHATSAPP_APP_SECRET",
+    "WHATSAPP_VERIFY_TOKEN",
+    "CHECKOUT_TOKEN_SECRET",
+  ]
+  for (const name of requiredSecrets) {
+    const value = process.env[name]
+    if (!value || value.length < 32 || value.startsWith("local-")) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `${name} must be a non-local production secret of at least 32 characters.`
+      )
+    }
+  }
+  for (const name of [
+    "INSTANCE_ID",
+    "WHATSAPP_WABA_ID",
+    "WHATSAPP_PHONE_NUMBER_ID",
+    "CHECKOUT_BASE_URL",
+    "DATABASE_URL",
+    "REDIS_URL",
+  ]) {
+    if (!process.env[name]) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `${name} is required in production.`
+      )
+    }
+  }
+  if (process.env.WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS === "true") {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS must be false in production."
+    )
+  }
+  if (process.env.STRIPE_API_KEY) {
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
+    if (
+      !webhookSecret ||
+      webhookSecret.length < 32 ||
+      webhookSecret.startsWith("local-")
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "STRIPE_WEBHOOK_SECRET must be a non-local production secret of at least 32 characters."
+      )
+    }
+  }
+}
+
+assertProductionConfiguration()
 
 const whatsappModulePath =
   process.env.MEDUSA_USE_COMPILED_MODULES === "true"
@@ -17,6 +80,26 @@ const paymentProviders = process.env.STRIPE_API_KEY
           apiKey: process.env.STRIPE_API_KEY,
           webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
           capture: true,
+        },
+      },
+    ]
+  : []
+
+const distributedLocking = process.env.REDIS_URL
+  ? [
+      {
+        resolve: "@medusajs/medusa/locking",
+        options: {
+          providers: [
+            {
+              resolve: "@medusajs/medusa/locking-redis",
+              id: "locking-redis",
+              is_default: true,
+              options: {
+                redisUrl: process.env.REDIS_URL,
+              },
+            },
+          ],
         },
       },
     ]
@@ -44,5 +127,6 @@ module.exports = defineConfig({
         providers: paymentProviders,
       },
     },
+    ...distributedLocking,
   ],
 })

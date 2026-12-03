@@ -16,7 +16,7 @@
 | 管理端 | **Medusa Admin 内置** | 随 Medusa | MIT | 不自研 Admin；简体中文用社区翻译，扩展可加自定义翻译 |
 | 结账页 | **Next.js 16.5 + Medusa Next.js Starter（只保留 checkout 路由）** | Next 16.5.x | MIT | 不自研 Vue 结账页；不把完整 storefront 放 MVP |
 | WhatsApp | **官方 Cloud API（Graph API 当前稳定版），自研 `WhatsAppProvider` 直连 REST** | 锁 Graph API 版本 | 平台服务 | 不用 pywa 等社区 SDK；非官方网关（Baileys/Evolution/WAHA）只做内测，不能接客户号码 |
-| 支付 | **Stripe 官方 @medusajs/payment-stripe@2.23.1（PaymentIntent + Payment Element）**；PayPal 无官方 v2 包，社区 @alphabite/medusa-paypal@0.2.6（MIT，待 T01 核实）；**COD 用 Medusa manual payment provider** | 锁 provider 版本 | MIT/Apache-2.0 | 不自己写支付状态机；卡数据只在 Stripe iframe；整页 Checkout Session 需自定义 provider，不进 MVP |
+| 支付 | **Stripe 官方 @medusajs/payment-stripe@2.23.0（PaymentIntent + Payment Element）**；PayPal 无官方 v2 包，社区 @alphabite/medusa-paypal@0.2.6（MIT，待 T01 核实）；**COD 用 Medusa manual payment provider** | 锁 provider 版本 | MIT/Apache-2.0 | 不自己写支付状态机；卡数据只在 Stripe iframe；整页 Checkout Session 需自定义 provider，不进 MVP |
 | 媒体 | **S3 兼容对象存储 + CDN**（本地 MinIO，生产 Cloudflare R2 / AWS S3） | — | — | WhatsApp 商品图必须公网 HTTPS；不用本地盘 |
 | 反向代理 | **Caddy 2** | 2.x | Apache-2.0 | 自动 HTTPS 最简单 |
 | 部署 | **Docker Compose（单 VPS）** | — | — | MVP 不上 K8s |
@@ -32,7 +32,7 @@
 - `@medusajs/medusa@2.23.x`：商品、变体、库存、订单、支付、履约、Region、Admin API
 - `@medusajs/framework`：模块、工作流、订阅者
 - `@medusajs/admin-sdk`：Admin 扩展（后续需要时）
-- `@medusajs/payment-stripe@2.23.1`（官方 Stripe provider；PaymentIntent + Payment Element）
+- `@medusajs/payment-stripe@2.23.0`（官方 Stripe provider；PaymentIntent + Payment Element）
 - PayPal：社区 `@alphabite/medusa-paypal@0.2.6`（MIT），T01 核实成熟度后决定是否进 MVP
 - Medusa manual payment provider（COD）
 - 自研 `whatsapp` 模块：

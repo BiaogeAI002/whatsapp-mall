@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-medusa}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medusa_local_only}
     ports:
-      - "55432:5432"
+      - "127.0.0.1:55432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -23,7 +23,7 @@ services:
     image: ${VALKEY_IMAGE:-ghcr.io/valkey-io/valkey:8}
     command: ["valkey-server", "--appendonly", "yes"]
     ports:
-      - "56379:6379"
+      - "127.0.0.1:56379:6379"
     volumes:
       - valkey-data:/data
     healthcheck:
@@ -33,7 +33,6 @@ services:
       retries: 20
 
   backend:
-    network_mode: host
     build:
       context: ..
       dockerfile: infra/docker/backend.Dockerfile
@@ -46,10 +45,10 @@ services:
       valkey:
         condition: service_healthy
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       MEDUSA_USE_COMPILED_MODULES: "true"
-      DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-medusa_local_only}@localhost:55432/${POSTGRES_DB:-whatsapp_mall}
-      REDIS_URL: redis://localhost:56379
+      DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-medusa_local_only}@postgres:5432/${POSTGRES_DB:-whatsapp_mall}
+      REDIS_URL: redis://valkey:6379
       JWT_SECRET: ${JWT_SECRET:-local-jwt-secret-change-me}
       COOKIE_SECRET: ${COOKIE_SECRET:-local-cookie-secret-change-me}
       STORE_CORS: http://localhost:18000,http://localhost:9000
@@ -63,10 +62,14 @@ services:
       WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS: ${WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS:-false}
       CHECKOUT_BASE_URL: ${CHECKOUT_BASE_URL:-http://localhost:18000}
       CHECKOUT_TOKEN_SECRET: ${CHECKOUT_TOKEN_SECRET:-local-checkout-token-secret}
+      RECIPIENT_HASH_SECRET: ${RECIPIENT_HASH_SECRET:-}
       M0_REGION_ID: ${M0_REGION_ID:-}
+      M0_SHIPPING_OPTION_ID: ${M0_SHIPPING_OPTION_ID:-}
       M0_STOCK_LOCATION_ID: ${M0_STOCK_LOCATION_ID:-}
       STRIPE_API_KEY: ${STRIPE_API_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    ports:
+      - "127.0.0.1:9000:9000"
     healthcheck:
       test:
         - CMD
@@ -79,7 +82,6 @@ services:
       start_period: 60s
 
   storefront:
-    network_mode: host
     build:
       context: ..
       dockerfile: infra/docker/storefront.Dockerfile
@@ -93,6 +95,8 @@ services:
       NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
       NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ${NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY:-}
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+    ports:
+      - "127.0.0.1:18000:18000"
     healthcheck:
       test:
         - CMD

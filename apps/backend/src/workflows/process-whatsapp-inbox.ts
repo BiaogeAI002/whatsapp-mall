@@ -1,4 +1,7 @@
-import type { MedusaContainer } from "@medusajs/framework/types"
+import type {
+  ICartModuleService,
+  MedusaContainer,
+} from "@medusajs/framework/types"
 import {
   ContainerRegistrationKeys,
   MedusaError,
@@ -8,10 +11,13 @@ import {
   addShippingMethodToCartWorkflow,
   createCartWorkflow,
   createReservationsWorkflow,
+  deleteReservationsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import {
   createCheckoutToken,
   extractOfficialOrderMessages,
+  hashCheckoutNonce,
+  hashRecipient,
   type MetaOrderItem,
   type MetaPayload,
 } from "../modules/whatsapp/domain"
@@ -28,11 +34,12 @@ export async function processInboxEvent(
   now = new Date()
 ) {
   const whatsapp = container.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
+  const carts = container.resolve<ICartModuleService>(Modules.CART)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const [event] = await whatsapp.listInboxEvents({ id: eventId }, { take: 1 })
 
-  if (!event || event.processing_status !== "pending") {
+  if (!event) {
     return { status: "skipped" as const }
   }
   if (!(await whatsapp.claimInboxEvent(event.id))) {
@@ -91,6 +98,33 @@ export async function processInboxEvent(
     await whatsapp.markInboxProcessed({ eventId: event.id, status: "processed" })
     return { status: "duplicate_ready" as const, intentId: intent.id }
   }
+  if (["completed", "expired", "failed"].includes(intent.status)) {
+    await whatsapp.markInboxProcessed({ eventId: event.id, status: "ignored" })
+    return { status: "terminal" as const, intentId: intent.id }
+  }
+
+  let createdCartId = intent.cart_id
+  let createdReservationIds = intent.reservation_ids
+
+  // A prior process can crash after creating Medusa side effects but before
+  // marking the quote ready. Reclaim those resources before rebuilding them.
+  if (intent.cart_id || intent.reservation_ids.length) {
+    if (intent.reservation_ids.length) {
+      await deleteReservationsWorkflow(container).run({
+        input: { ids: intent.reservation_ids },
+      })
+    }
+    if (intent.cart_id) {
+      await carts.deleteCarts([intent.cart_id])
+    }
+    createdCartId = null
+    createdReservationIds = []
+    await whatsapp.recordOrderIntentProgress({
+      intentId: intent.id,
+      cartId: null,
+      reservationIds: [],
+    })
+  }
 
   try {
     const mappedItems: Array<{
@@ -112,23 +146,31 @@ export async function processInboxEvent(
       mappedItems.push({ item, mapping })
     }
 
+    const configuredRegionId = process.env.M0_REGION_ID
     const { data: regions } = await query.graph({
       entity: "region",
       fields: ["id", "currency_code"],
-      filters: { currency_code: currencyCode },
+      filters: configuredRegionId
+        ? { id: configuredRegionId }
+        : { currency_code: currencyCode },
     })
     const region = regions[0]
-    if (!region) {
+    if (!region || region.currency_code !== currencyCode) {
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
-        `No Medusa Region found for currency ${currencyCode}.`
+        `No matching Medusa Region found for currency ${currencyCode}.`
       )
     }
 
+    const recipientHashSecret =
+      process.env.RECIPIENT_HASH_SECRET ?? requireEnv("CHECKOUT_TOKEN_SECRET")
     const { result: cart } = await createCartWorkflow(container).run({
       input: {
         region_id: region.id,
-        email: `whatsapp-${hashRecipient(message.customerKey)}@example.invalid`,
+        email: `whatsapp-${hashRecipient(
+          message.customerKey,
+          recipientHashSecret
+        )}@example.invalid`,
         items: mappedItems.map(({ item, mapping }) => ({
           variant_id: mapping.variant_id,
           quantity: item.quantity,
@@ -140,10 +182,18 @@ export async function processInboxEvent(
         },
       },
     })
+    createdCartId = cart.id
+    await whatsapp.recordOrderIntentProgress({
+      intentId: intent.id,
+      cartId: cart.id,
+      reservationIds: [],
+    })
     const { data: shippingOptions } = await query.graph({
       entity: "shipping_option",
       fields: ["id", "name"],
-      filters: { name: "Standard Shipping" },
+      filters: process.env.M0_SHIPPING_OPTION_ID
+        ? { id: process.env.M0_SHIPPING_OPTION_ID }
+        : { name: "Standard Shipping" },
     })
     const shippingOption = shippingOptions[0]
     if (!shippingOption) {
@@ -181,12 +231,15 @@ export async function processInboxEvent(
     const { data: locations } = await query.graph({
       entity: "stock_location",
       fields: ["id"],
+      filters: process.env.M0_STOCK_LOCATION_ID
+        ? { id: process.env.M0_STOCK_LOCATION_ID }
+        : undefined,
     })
-    const locationId = process.env.M0_STOCK_LOCATION_ID || locations[0]?.id
+    const locationId = locations[0]?.id
     if (!locationId) {
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
-        "No stock location is available for inventory reservation."
+        "The configured stock location is not available for inventory reservation."
       )
     }
 
@@ -235,6 +288,12 @@ export async function processInboxEvent(
     const { result: reservations } = await createReservationsWorkflow(container).run({
       input: { reservations: reservationInput },
     })
+    createdReservationIds = reservations.map((reservation) => reservation.id)
+    await whatsapp.recordOrderIntentProgress({
+      intentId: intent.id,
+      cartId: cart.id,
+      reservationIds: createdReservationIds,
+    })
 
     const secret = requireEnv("CHECKOUT_TOKEN_SECRET")
     const checkoutToken = createCheckoutToken(
@@ -245,6 +304,7 @@ export async function processInboxEvent(
       },
       secret
     )
+    const checkoutNonce = verifyCheckoutNonceFromToken(checkoutToken)
     const checkoutBaseUrl = requireEnv("CHECKOUT_BASE_URL").replace(/\/$/, "")
     const checkoutUrl = `${checkoutBaseUrl}/checkout?token=${encodeURIComponent(checkoutToken)}`
 
@@ -252,8 +312,9 @@ export async function processInboxEvent(
       intentId: intent.id,
       cartId: cart.id,
       cartTotal,
-      reservationIds: reservations.map((reservation) => reservation.id),
+      reservationIds: createdReservationIds,
       checkoutUrl,
+      checkoutNonceHash: hashCheckoutNonce(checkoutNonce),
     })
 
     await whatsapp.enqueueOutbox({
@@ -275,7 +336,7 @@ export async function processInboxEvent(
       status: "ready" as const,
       intentId: intent.id,
       cartId: cart.id,
-      reservationIds: reservations.map((reservation) => reservation.id),
+      reservationIds: createdReservationIds,
       checkoutUrl,
     }
   } catch (error) {
@@ -285,10 +346,17 @@ export async function processInboxEvent(
         error instanceof Error ? error.stack ?? messageText : messageText
       }`
     )
+    const cleanupErrors = await releaseInboxSideEffects(
+      container,
+      createdCartId,
+      createdReservationIds
+    )
     await whatsapp.markOrderIntentFailed({
       intentId: intent.id,
       code: "order_intent_processing_failed",
-      message: messageText,
+      message: cleanupErrors.length
+        ? `${messageText}; cleanup: ${cleanupErrors.join("; ")}`
+        : messageText,
     })
     await whatsapp.markInboxProcessed({
       eventId: event.id,
@@ -297,6 +365,40 @@ export async function processInboxEvent(
     })
     return { status: "failed" as const, error: messageText }
   }
+}
+
+async function releaseInboxSideEffects(
+  container: MedusaContainer,
+  cartId: string | null,
+  reservationIds: string[]
+) {
+  const cartService = container.resolve<ICartModuleService>(Modules.CART)
+  const cleanupErrors: string[] = []
+
+  if (reservationIds.length) {
+    try {
+      await deleteReservationsWorkflow(container).run({
+        input: { ids: reservationIds },
+      })
+    } catch (error) {
+      cleanupErrors.push(
+        `reservations ${reservationIds.join(",")}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
+  }
+  if (cartId) {
+    try {
+      await cartService.deleteCarts([cartId])
+    } catch (error) {
+      cleanupErrors.push(
+        `cart ${cartId}: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+  }
+
+  return cleanupErrors
 }
 
 export async function processPendingWhatsAppInbox(
@@ -321,8 +423,15 @@ function sumMetaTotal(message: {
   )
 }
 
-function hashRecipient(value: string): string {
-  return Buffer.from(value).toString("hex").slice(0, 24)
+function verifyCheckoutNonceFromToken(token: string): string {
+  const nonce = token.split(".")[3]
+  if (!nonce) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "Generated checkout token is missing its nonce."
+    )
+  }
+  return nonce
 }
 
 function requireEnv(name: string): string {

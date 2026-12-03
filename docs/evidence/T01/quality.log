@@ -22,21 +22,31 @@ apps/backend lint: Done
 > @whatsapp-mall/backend@0.0.1 test /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
 
+PASS src/jobs/__tests__/reconcile-whatsapp-payments.unit.spec.ts
+PASS src/workflows/__tests__/process-whatsapp-inbox.unit.spec.ts
+PASS src/subscribers/__tests__/order-placed.unit.spec.ts
+PASS src/api/store/whatsapp/checkout/__tests__/routes.unit.spec.ts
 PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
-  Meta WhatsApp webhook contract
-    ✓ accepts a valid X-Hub-Signature-256 header (2 ms)
-    ✓ rejects a changed payload and a missing signature (1 ms)
-    ✓ extracts the official order message into a stable internal event (1 ms)
-    ✓ accepts a BSUID-only sender when Meta omits the phone number
-    ✓ uses instance, WABA and message ID as the idempotency key (1 ms)
-  checkout token
-    ✓ round-trips an unexpired token
-    ✓ rejects an expired or modified token (2 ms)
 
-Test Suites: 1 passed, 1 total
-Tests:       7 passed, 7 total
+Test Suites: 5 passed, 5 total
+Tests:       16 passed, 16 total
 Snapshots:   0 total
-Time:        0.283 s, estimated 1 s
+Time:        3.018 s
+Ran all test suites.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
+
+> @whatsapp-mall/backend@0.0.1 test:integration:modules /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
+> TEST_TYPE=integration:modules NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
+
+(node:292132) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS src/modules/whatsapp/__tests__/service.integration.spec.ts
+PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
+
+Test Suites: 2 passed, 2 total
+Tests:       14 passed, 14 total
+Snapshots:   0 total
+Time:        2.611 s, estimated 3 s
 Ran all test suites.
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
 
@@ -45,46 +55,46 @@ Force exiting Jest: Have you considered using `--detectOpenHandles` to detect as
 
 [32minfo[39m:    redisUrl not found. A fake redis instance will be used.
 [32minfo[39m:    Generating types...
-[32minfo[39m:    No link to load from /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/node_modules/.pnpm/@medusajs+draft-order@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+nod_8acb7f267fff9e3af807b77018e82780/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
-[32minfo[39m:    No link to load from /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/node_modules/.pnpm/@medusajs+cloud@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+node@20.1_03fdf179a148698393f539d7b3ef49b1/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
+[32minfo[39m:    No link to load from /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
+[32minfo[39m:    No link to load from /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
 [32minfo[39m:    Types generated successfully
 [32minfo[39m:    Linting project...
 [32minfo[39m:    Starting build...
 [32minfo[39m:    Compiling backend source...
 [32minfo[39m:    Removing existing ".medusa/server" folder
 [32minfo[39m:    Compiling frontend source...
-[32minfo[39m:    Backend build completed successfully (5.96s)
-[32minfo[39m:    Frontend build completed successfully (7.12s)
+[32minfo[39m:    Backend build completed successfully (6.64s)
+[32minfo[39m:    Frontend build completed successfully (7.95s)
 
 > @whatsapp-mall/backend@0.0.1 contracts:check /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > node ./scripts/generate-oas.mjs /tmp/whatsapp-mall-oas && diff -u ./oas/combined.oas.json /tmp/whatsapp-mall-oas/combined.oas.json
 
 🔵 Prefixing admin tags and operationId with Admin
 🔵 Prefixing store tags and operationId with Store
-Generated /tmp/whatsapp-mall-oas/combined.oas.json from Medusa 2.23.0 + project routes, stamped 2.23.1.
+Generated /tmp/whatsapp-mall-oas/combined.oas.json from Medusa 2.23.0 + project routes, stamped 2.23.0.
 
 > @whatsapp-mall/backend@0.0.1 contracts:types /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > openapi-typescript ./oas/combined.oas.json -o ../storefront/src/lib/api-types.ts
 
 ✨ openapi-typescript 7.13.0
-🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [833ms]
+🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [868.7ms]
 
 > @whatsapp-mall/storefront@0.0.1 build /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/storefront
 > next build
 
 ▲ Next.js 16.5.0 (Turbopack)
-✓ Running next.config.js took 14ms
+✓ Running next.config.js took 15ms
 
   Creating an optimized production build ...
-✓ Compiled successfully in 45ms
+✓ Compiled successfully in 46ms
   Running TypeScript ...
-  Finished TypeScript in 1014ms ...
+  Finished TypeScript in 1047ms ...
   Collecting page data using 5 workers ...
   Generating static pages using 5 workers (0/4) ...
   Generating static pages using 5 workers (1/4)
   Generating static pages using 5 workers (2/4)
   Generating static pages using 5 workers (3/4)
-✓ Generating static pages using 5 workers (4/4) in 117ms
+✓ Generating static pages using 5 workers (4/4) in 122ms
   Finalizing page optimization ...
 
 Route (app)
