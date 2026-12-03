@@ -1,6 +1,6 @@
 # 验收标准（AC 清单）
 
-> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
 > 约定：每条 AC 需有可复现证据（自动化测试或手工步骤记录），随交付一起提交；未确认项标注「待定」并登记在 [open-questions.md](open-questions.md)。
 
 ## A. WhatsApp 入口与商品呈现（AC-WA）
@@ -15,7 +15,7 @@
 
 ## B. 订单与状态（AC-ORD）
 
-- **AC-ORD-01** 托管结账完成后 Cart complete 生成 Order；订单包含商品行、数量、单价、币种、运费、税、收货地址。
+- **AC-ORD-01** 结账完成后 Cart complete 生成 Order；订单包含商品行、数量、单价、币种、运费、税、收货地址。
 - **AC-ORD-02** 订单状态只映射 Medusa 原生 `order` / `payment` / `fulfillment` 状态，不另造状态机；COD 收款状态（pending → collected）、售后等内部状态单独建字段。
 - **AC-ORD-03** 待支付超时或顾客放弃 → 取消订单 → 释放库存预占。
 - **AC-ORD-04** Admin 填写承运商 + 运单号后订单进入已发货，顾客收到含运单号/查询链接的模板消息。
@@ -31,7 +31,7 @@
 
 ## D. 支付（AC-PAY）
 
-- **AC-PAY-01** 在线支付走 Stripe 托管收银台（MVP 必选），卡数据不进入本系统（SAQ A）；PayPal 待 T01 核实后决定是否进 MVP。
+- **AC-PAY-01** 在线支付走 Medusa 官方 Stripe provider + Payment Element（MVP 必选），卡数据只在 Stripe iframe；PCI 等级按 Stripe 问卷确认，不直接宣称 SAQ A；整页 Checkout Session 需自定义 Medusa payment provider 与回调适配，作为单独工作量，不进 MVP；PayPal 待 T01 核实后决定是否进 MVP。
 - **AC-PAY-02** 支付回调校验金额、币种、实例、订单关联，全部一致才将订单置为已支付。
 - **AC-PAY-03** 同一支付事件（Stripe event ID）重复投递不重复变更订单（幂等）。
 - **AC-PAY-04** 结账链接绑定唯一订单 + 不可猜 token；有效期 30 分钟（与库存预占一致），支付成功后失效；过期可重发。
@@ -55,7 +55,7 @@
 
 ## G. 地址与配送（AC-ADDR）
 
-- **AC-ADDR-01** 托管结账页采集收货地址：姓名、电话、国家、城市、详细地址、邮编（按国家必填）。
+- **AC-ADDR-01** 结账页采集收货地址：姓名、电话、国家、城市、详细地址、邮编（按国家必填）。
 - **AC-ADDR-02** 不支持配送的国家/地区明确提示并阻止下单。
 - **AC-ADDR-03** 按 Region 提供配送选项与运费；订单总额包含运费。
 - **AC-ADDR-04** MVP 采用含税价展示 + 单税率/Region，税率在结账页与订单中展示；多税率、价外税二期。
@@ -79,7 +79,7 @@
 ## J. 安全（AC-SEC，展开见 [security-baseline.md](../security/security-baseline.md)）
 
 - **AC-SEC-01** 全站 HTTPS + HSTS。
-- **AC-SEC-02** 托管收银台，无卡数据（SAQ A）。
+- **AC-SEC-02** Stripe Payment Element，无卡数据（PCI 等级按 Stripe 问卷确认）。
 - **AC-SEC-03** Webhook 验签 + 幂等 + 异步处理。
 - **AC-SEC-04** 金额服务端重算并与 PSP 核对。
 - **AC-SEC-05** Admin 走 HTTPS，前置反代认证（Cloudflare Access 或等价，邮箱 OTP/MFA）+ 强口令 + 登录限流/锁定 + 审计日志；不引入企业版 RBAC/OIDC。
@@ -94,7 +94,8 @@
 - **AC-QA-01** lint / typecheck / test 全绿；secret scan、依赖扫描、容器扫描进门禁。
 - **AC-QA-02** 数据库迁移 up / down / up 通过。
 - **AC-QA-03** 覆盖率只统计自研粘合代码，Medusa 上游不计入分母；门槛：自研粘合代码 ≥80%，支付、订单、库存、webhook 关键模块 ≥90%；QA 可微调但不得低于 80%。
-- **AC-QA-04** 契约先行：T01 核实 Medusa v2 是否提供完整机器可读 OpenAPI；有则锁定 OpenAPI / Store API 生成前端类型，没有则用 @medusajs/types / JS SDK 生成；不写成既定事实。
+- **AC-QA-04** 契约先行：Medusa v2 提供机器可读 Store/Admin OAS 与 @medusajs/medusa-oas-cli；锁 Medusa minor，生成 combined OAS（`npx medusa-oas oas --type combined --paths ./src --out-dir ./oas`）并提交锁文件；CI 重新生成并检查 diff；前端类型从 OAS 生成，@medusajs/types 只作补充。
+- **AC-QA-05** 契约锁定：错误格式统一 `code` / `message_key` / `retryable` / `correlation_id`；写接口带 `Idempotency-Key`；Meta/Stripe webhook 保存版本化 fixture/JSON Schema，转换成内部稳定事件契约。
 
 ## L. 多语言与 RTL（AC-I18N）
 

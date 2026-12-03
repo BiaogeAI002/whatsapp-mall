@@ -1,6 +1,6 @@
 # 安全基线（AC-SEC 展开）
 
-> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
 > 对应：[acceptance.md](../product/acceptance.md) AC-SEC-01 ~ 10；复核：安全检查。
 
 ## AC-SEC-01 全站 HTTPS + HSTS
@@ -9,11 +9,11 @@
 - **实现建议**：Caddy 自动 HTTPS；HSTS `max-age` ≥ 6 个月；内部服务间也尽量 TLS 或走私有网络。
 - **验收方式**：外部扫描/curl 验证 80→443 跳转、HSTS 头存在、无明文 HTTP 接口。
 
-## AC-SEC-02 托管收银台，无卡数据（SAQ A）
+## AC-SEC-02 Payment Element，无卡数据
 
-- **要求**：卡号、CVV 等支付凭证不进入本系统任何组件、日志、数据库。
-- **实现建议**：Stripe 托管收银台（MVP 基线；PayPal 待 T01 核实后加入）；前端只跳转，不内嵌收集卡数据。
-- **验收方式**：代码与网络抓包核查无卡字段；支付流程全程托管页面。
+- **要求**：卡号、CVV 等支付凭证不进入本系统任何组件、日志、数据库；卡数据只在 Stripe iframe 内。
+- **实现建议**：MVP 用 Medusa 官方 Stripe provider（PaymentIntent + Payment Element）；PCI 等级按 Stripe 问卷确认（不直接宣称 SAQ A）；若必须整页 Checkout Session，需自定义 provider 与回调适配（单独工作量，不进 MVP）；PayPal 待 T01 核实后加入。
+- **验收方式**：代码与网络抓包核查无卡字段；确认卡数据只在 Stripe iframe。
 
 ## AC-SEC-03 Webhook 验签 + 幂等 + 异步处理
 

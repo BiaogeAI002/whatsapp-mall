@@ -1,6 +1,6 @@
 # MVP 范围
 
-> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
 > 关联：[acceptance.md](acceptance.md)（验收标准）、[open-questions.md](open-questions.md)（待定项）
 
 ## 1. 目标与约束
@@ -17,8 +17,8 @@
 | 商品与目录 | Medusa 原生：分类、变体、SKU、库存、图片、多币种价格（Region 定价） |
 | WhatsApp 入口 | wa.me 链接 / 二维码 / 广告 / 商品分享进入会话；关键词搜索 + 分类菜单（MVP 检索能力） |
 | 聊天购物 | 交互商品消息（列表/卡片）、会话购物车 conversation cart（加购/改数量/删除）、提交订单意向 order intent |
-| 结账 | 一次性签名结账链接 → 托管结账页：填地址、选配送、选支付 |
-| 支付 | Stripe 托管收银台（MVP 必选）；COD 用 Medusa manual payment provider；PayPal 待 T01 核实（见 open-questions） |
+| 结账 | 一次性签名结账链接 → 结账页：填地址、选配送、选支付（Stripe Payment Element） |
+| 支付 | Stripe 官方 provider + Payment Element（MVP 必选）；COD 用 Medusa manual payment provider；PayPal 待 T01 核实（见 open-questions） |
 | 订单与履约 | 订单管理、取消与库存释放、Admin 填承运商 + 运单号、订单确认/已发货模板消息 |
 | 退款与售后 | 全额 / 部分退款、库存回补、顾客通知 |
 | 库存 | 确认结账时预占 30 分钟、超时释放、并发不超卖 |
@@ -54,4 +54,4 @@
 
 ## 5. 范围边界原则
 
-功能范围由本文件与 v0.5 定义，不由框架菜单定义。商品化能力直接复用 Medusa；差异化能力（WhatsApp 会话编排、conversation cart、order intent、COD 自动化等）自研；不确定的先做 spike。详见 [ADR-001-stack.md](../adr/ADR-001-stack.md) 第 8 节。
+功能范围由本文件与 v0.6 定义，不由框架菜单定义。商品化能力直接复用 Medusa；差异化能力（WhatsApp 会话编排、conversation cart、order intent、COD 自动化等）自研；不确定的先做 spike。详见 [ADR-001-stack.md](../adr/ADR-001-stack.md) 第 8 节。
