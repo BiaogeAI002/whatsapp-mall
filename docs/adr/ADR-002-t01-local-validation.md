@@ -1,6 +1,6 @@
 # ADR-002：T01 本地最小链路验证报告
 
-> 状态：Accepted for T01 evidence · v0.2（PR #14 P0/P1 修复后）· 2026-12-03
+> 状态：Accepted for T01 evidence · v0.3（PR #14 第二轮 P0 与 QA 证据复验后）· 2026-12-03
 > 范围：本地 Docker Compose、Medusa v2、WhatsApp webhook 契约、OAS、支付链路验证
 > 关联：[ADR-001](ADR-001-stack.md) · [T01 证据](../evidence/T01/README.md)
 
@@ -60,6 +60,8 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 
 官方文档同时说明：WhatsApp cart 只存在于某个聊天线程和当前设备，不能跨设备；发送后购物车被清空且不可编辑。因此本项目仍应维护自己的 `conversation_cart`，不能把 Meta 聊天购物车当作持久购物车。
 
+**T01 边界**：`conversation_cart` 当前只有表结构和模型，没有验证加购、改数量、删除、会话恢复或多轮对话行为。本文后续“链路跑通”只指 Meta order webhook → order intent → Medusa Cart，不代表 conversation cart 已实现。
+
 来源：
 
 - <https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/order>
@@ -76,7 +78,7 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 - 有效 `X-Hub-Signature-256`：接受，HTTP `200`
 - 非法签名：拒绝，HTTP `401`
 - 同一 `wamid` 投递两次：Inbox 仍为 1 条、order intent 仍为 1 条、活跃 reservation 仍为 1 条
-- HTTP 快路径与定时补偿 Worker 通过数据库条件更新原子 claim 同一个 Inbox 事件；claim 写入 `lease_until`，超时未完成的事件可被回收，避免进程崩溃后永久卡在 `processing`
+- HTTP 快路径与定时补偿 Worker 通过数据库条件更新原子 claim 同一个 Inbox 事件；claim 写入 `lease_until + claim_owner`，旧 owner 不能终结新 lease，超时未完成的事件可被回收，最多 5 次后进入 `dead`
 - INBOX 首次处理后状态为 `processed`
 - order intent 状态为 `ready`
 - 报价原价与 Medusa 重算价分开保存
@@ -84,10 +86,12 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 - 订单放置后 order intent 状态变为 `completed`、写回 `completed_order_id`，对应 reservation 被删除
 - 创建 Cart、创建 reservation 或 ready 状态回写失败时，会释放本次已创建的库存预占与 Cart
 - 过期 Worker 清理 `pending` / `ready` 超时 intent 和失败 intent 的残留资源，并删除过期 Cart
-- Outbox claim 使用 `FOR UPDATE SKIP LOCKED + lease_until`，失败按指数退避重试，第 5 次失败进入 `dead`
-- Stripe 事件按 event ID 唯一去重，成功事件使用同样的原子 claim / 重试机制
+- Outbox claim 使用 `FOR UPDATE SKIP LOCKED + lease_until + claim_owner`，失败按指数退避重试，第 5 次失败进入 `dead`
+- Stripe 事件按 event ID 唯一去重，成功事件使用同样的 owner token claim / 重试机制
+- 状态迁移使用 CAS：`pending → ready`、`pending → failed` 才允许更新；过期不会覆盖为 ready，ready 不会被失败路径回滚
+- Inbox 在 intent 已 ready/completed 后才失败时，只作废未发送的 checkout-link outbox，不删除 Cart/reservation
 
-自动化检查：TypeScript typecheck、Medusa lint、16 个 Jest 单元测试、14 个模块集成测试、后端生产构建、Next.js 生产构建、OAS diff 和前端 OAS 类型生成均通过。模块集成测试覆盖 Inbox 并发 claim / 租约回收、intent 并发去重、checkout nonce、Outbox dead letter 和 Stripe 事件并发去重；单元测试覆盖 reservation 失败释放、terminal intent 不重建、checkout/payment-session 路由、Stripe 服务端补单和 `order.placed` 订单号回写。
+自动化检查：TypeScript typecheck、Medusa lint、**22 个 Jest 单元测试**，以及 `test:integration:modules` 命令的 **16 个测试（7 个 DB-backed 模块测试 + 9 个重复执行的 domain unit）**、后端生产构建、Next.js 生产构建、OAS diff 和前端 OAS 类型生成均通过。不能把“16”写成“16 个模块集成测试”。
 
 ## 5. 支付
 
@@ -99,6 +103,10 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 - 前端金额使用 Medusa 主单位直接格式化；€60 在结账页显示为 `€60.00`，不再错误显示 `€0.60`
 - checkout token 包含一次性 nonce；payment-session 原子消费 nonce，已有 Stripe session 直接复用，Provider 创建失败会释放 nonce 以支持重试
 - 支付成功后由服务端 reconciler 完成 Cart；前端不再自行调用 `Cart complete`，支持 `redirect: if_required` 的 3DS 回跳轮询
+- reconciler 在 complete 前读取 Stripe PaymentIntent，校验状态、精确金额、币种、PaymentIntent ID、session ID、order intent、Cart 和实例 ID；不一致时事件进入 dead 并产生 critical alert
+- expiry 与 reconciler 共用 per-intent Redis 分布式锁；expiry 先查询 PaymentIntent。可取消状态先 cancel，再删 Cart/预占；`processing` 时不删资源并下轮重试
+- 如果取消前 PaymentIntent 已成功：Cart 仍可完成则补单（`completed_after_expiry`）；无法完成时调用 Stripe Refund，使用幂等键防止重复退款，并产生 critical alert
+- canceled / failed PaymentIntent 会释放 checkout nonce 和旧 session，允许顾客重新创建 PaymentIntent
 - checkout 状态在 nonce 消费后仍可读取；已完成订单即使 token 过支付窗口，也用有效签名展示订单号
 - Stripe payment session 端点在无密钥时返回结构化 `503`，错误码为 `stripe_not_configured`。
 - Stripe webhook 审计 subscriber 会在官方 provider 验签后按 Stripe event ID 去重，并写入自有审计表。
@@ -158,17 +166,28 @@ T01 不接入 PayPal。进入 MVP 前需单独验证其对当前 Medusa `2.23.0`
 | 失败路径释放库存预占 | 记录本次 Cart / reservation ID；失败时释放。崩溃恢复先清理旧资源；过期与失败 intent 也有清扫 |
 | Inbox claim 租约 | 增加 `lease_until`，条件更新原子 claim；超时 `processing` 可由 Worker 回收 |
 | 结账金额 /100 | 删除错误换算，统一按 Medusa 主单位格式化；截图证据显示 `€60.00` |
-| 服务端支付补单 | Stripe 成功事件由 reconciler 使用 Redis 分布式锁完成 Cart，前端改为状态轮询并处理 3DS 回跳 |
+| 服务端支付补单 | Stripe 成功事件由 reconciler 使用 Redis 分布式锁完成 Cart；expiry/reconciler 共用锁；late payment 可补单或自动退款 |
+| 支付金额/关联校验 | 校验 succeeded、精确最小货币单位金额、币种、PI/session/intent/cart/instance metadata；失败拒绝完成并入 dead/告警 |
 | checkout token / payment-session 幂等 | token 带 nonce；原子消费、失败释放、已有 session 复用，防止重复 PaymentIntent |
 | Outbox 原子 claim + 重试 | `SKIP LOCKED`、租约、指数退避、dead letter、多实例防重复 |
-| Compose 生产保护 | 生产启动断言拒绝本地/过短 secret、缺失实例/数据库/Redis 标识和 unsigned test payload；基础端口只绑 `127.0.0.1`；host network 仅在 local override |
+| Compose 生产保护 | 生产启动断言拒绝本地/过短 secret、默认 DB 密码、localhost CORS/checkout/backend URL、缺失实例/数据库/Redis 标识和 unsigned test payload；基础端口只绑 `127.0.0.1` |
 | OAS 版本口径 | 运行时锁定 `2.23.0`，OAS 同版本，`installedVersion` 读取包版本 |
 
-P1 同时处理：terminal intent 不重建 Cart；Region / Shipping / Stock Location 显式配置并校验；WABA / phone number ID 入站校验；recipient 使用 HMAC-SHA256；Outbox / Stripe 唯一键冲突捕获；生产环境禁止 unsigned payload 且要求 `INSTANCE_ID`。
+P1 同时处理：terminal intent 不重建 Cart；Region / Shipping / Stock Location 显式配置并校验；WABA / phone number ID 入站校验；recipient 使用 HMAC-SHA256；Outbox / Stripe 唯一键冲突捕获；claim owner token；Inbox dead-letter；PaymentIntent cancel/fail 后释放 nonce；migration `up → down → up`；CI workflow 已加入 PostgreSQL integration 与迁移循环步骤。
+
+`scripts/t01-up.sh` 会自动等待 backend seed、读取 publishable API key 并注入 storefront，随后重建 storefront；QA 已用该单命令链复现 €60 订单页。GitHub Actions 账单问题未解决，因此本 ADR 只记录 workflow 已就位，不声称 CI 已通过。
+
+### 第二轮增量复核
+
+| P0 | 处理 |
+|---|---|
+| 过期后支付不退款/不补单 | expiry 与 reconciler 共用 per-intent 锁；可取消 PaymentIntent 先取消再清理，processing 时延后；已支付且库存可履约则补单，否则 Stripe 幂等退款并入 critical alert |
+| PaymentIntent 金额/币种/订单关联未校验 | complete 前校验 succeeded、精确金额、币种、PI/session/intent/cart/instance；不一致拒绝并入 dead/告警 |
+| ready/failed/expiry 状态被覆盖 | `markOrderIntentReady`/`markOrderIntentFailed` 均加 CAS；ready 后 Inbox 二次失败只作废未发送链接 outbox，不清理 Cart/reservation |
 
 ## 9. 后续门禁
 
 - 提供 Stripe test credentials 后，完成 Payment Element、真实 test webhook、退款和重复事件测试。
 - 用 Meta 后台或客户经理确认 Business App 订单工具政策，再决定 Catalog 二期范围。
-- CI 增加：Compose smoke、contract diff、前端类型 diff、Webhook 重复投递、过期 Worker。
+- GitHub 账单恢复后运行现有 CI（现已含 PostgreSQL module integration、migration up/down/up、contract diff 和前端类型 diff）。
 - 生产部署不加载 `compose.local.yml`；基础 Compose 已使用 bridge 网络并把宿主机端口限制在 `127.0.0.1`。

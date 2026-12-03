@@ -6,9 +6,14 @@ backend, and the tokenized Next.js checkout. Admin is served by the backend at
 
 ```bash
 cp .env.example .env
-docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build
+./scripts/t01-up.sh
 docker compose -f infra/compose.yml -f infra/compose.local.yml ps
 ```
+
+`scripts/t01-up.sh` starts PostgreSQL, Valkey, and Medusa first, reads the
+publishable API key created by the idempotent seed, then recreates the
+storefront with `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`. This is required for the
+checkout page to load without a manual key-injection step.
 
 The lab is disposable. Resetting it removes only the Compose volumes:
 
@@ -20,4 +25,5 @@ docker compose -f infra/compose.yml -f infra/compose.local.yml down -v
 `127.0.0.1`. `compose.local.yml` is the Linux host-network override used only
 for this T01 workstation. Production must run without the local override and
 with `NODE_ENV=production`; startup rejects local/default secrets, missing
-instance/WABA identifiers, and unsigned test webhooks.
+instance/WABA identifiers, the default database password, localhost CORS or
+backend URLs, and unsigned test webhooks.

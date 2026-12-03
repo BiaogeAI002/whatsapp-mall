@@ -9,6 +9,15 @@ import {
 import { deleteReservationsWorkflow } from "@medusajs/medusa/core-flows"
 import { WHATSAPP_MODULE } from "../modules/whatsapp"
 import type WhatsAppModuleService from "../modules/whatsapp/service"
+import {
+  cancelStripePaymentIntent,
+  retrieveStripePaymentIntent,
+} from "../modules/whatsapp/stripe-client"
+import {
+  reconcileSuccessfulPayment,
+  withWhatsAppPaymentLock,
+  type ReconcileIntent,
+} from "./reconcile-whatsapp-payment"
 
 /**
  * Releases checkout reservations whose 30-minute quote window elapsed. The
@@ -41,35 +50,132 @@ export async function expirePendingWhatsAppQuotes(
   const intents = [...failedIntents, ...expiredIntents]
 
   for (const intent of intents) {
-    if (intent.reservation_ids.length) {
-      await deleteReservationsWorkflow(container).run({
-        input: { ids: intent.reservation_ids },
+    try {
+      await withWhatsAppPaymentLock(container, intent.id, async () => {
+        const [current] = await whatsapp.listOrderIntents(
+          { id: intent.id },
+          { take: 1 }
+        )
+        if (
+          !current ||
+          current.status === "completed" ||
+          current.status === "expired"
+        ) {
+          return
+        }
+        if (
+          current.status !== "failed" &&
+          current.status !== "pending" &&
+          current.status !== "ready"
+        ) {
+          return
+        }
+        if (
+          current.status !== "failed" &&
+          current.expires_at > now
+        ) {
+          return
+        }
+
+        if (current.stripe_payment_intent_id) {
+          const paymentIntent = await retrieveStripePaymentIntent(
+            current.stripe_payment_intent_id
+          )
+          await whatsapp.recordPaymentIntentState({
+            intentId: current.id,
+            status: paymentIntent.status,
+            amount: paymentIntent.amount,
+            currency: paymentIntent.currency,
+          })
+
+          if (paymentIntent.status === "succeeded") {
+            const result = await reconcileSuccessfulPayment(
+              container,
+              current as ReconcileIntent
+            )
+            if (result.action === "completed" || result.action === "completed_late") {
+              return
+            }
+          } else if (paymentIntent.status === "processing") {
+            await whatsapp.recordPaymentIntentState({
+              intentId: current.id,
+              status: paymentIntent.status,
+              amount: paymentIntent.amount,
+              currency: paymentIntent.currency,
+              expiryBlockedReason: "stripe_processing",
+            })
+            logger.warn(
+              `Deferred expiry for intent ${current.id}: Stripe PaymentIntent is still processing.`
+            )
+            return
+          } else if (paymentIntent.status !== "canceled") {
+            const canceled = await cancelStripePaymentIntent(paymentIntent.id)
+            await whatsapp.recordPaymentIntentState({
+              intentId: current.id,
+              status: canceled.status,
+              amount: canceled.amount,
+              currency: canceled.currency,
+            })
+          }
+        }
+
+        await cleanupIntentResources(current)
       })
-    }
-    if (intent.cart_id) {
-      // An expired quote must not leave a reusable Cart that can still be
-      // completed after its reservation window has elapsed.
-      await carts.deleteCarts([intent.cart_id])
-    }
-
-    await whatsapp.clearOrderIntentResources(intent.id)
-
-    if (intent.status !== "failed") {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
       await whatsapp.updateOrderIntents({
-        selector: { id: intent.id, status: intent.status },
-        data: { status: "expired" },
-      })
-      await whatsapp.enqueueOutbox({
-        eventKey: `quote-expired:${intent.id}`,
-        topic: "whatsapp.quote_expired",
-        payload: {
-          order_intent_id: intent.id,
-          cart_id: intent.cart_id,
+        selector: { id: intent.id },
+        data: {
+          expiry_blocked_reason: message,
+          payment_last_error: message,
         },
       })
-      logger.info(`Expired WhatsApp quote ${intent.id}.`)
+      await whatsapp.enqueueOutbox({
+        eventKey: `payment-alert:expiry-blocked:${intent.id}`,
+        topic: "ops.payment_alert",
+        payload: {
+          severity: "critical",
+          action: "expiry_blocked",
+          order_intent_id: intent.id,
+          payment_intent_id: intent.stripe_payment_intent_id,
+          error: message,
+        },
+      })
+      logger.error(`Blocked expiry for intent ${intent.id}: ${message}`)
     }
   }
 
   return intents.map((intent) => intent.id)
+
+  async function cleanupIntentResources(
+    current: Awaited<ReturnType<WhatsAppModuleService["listOrderIntents"]>>[number]
+  ) {
+    if (current.reservation_ids.length) {
+      await deleteReservationsWorkflow(container).run({
+        input: { ids: current.reservation_ids },
+      })
+    }
+    if (current.cart_id) {
+      // The cart is deleted only after any existing PaymentIntent has been
+      // canceled or the captured payment has been refunded.
+      await carts.deleteCarts([current.cart_id])
+    }
+
+    await whatsapp.clearOrderIntentResources(current.id)
+
+    if (current.status !== "failed") {
+      await whatsapp.markOrderIntentExpired({
+        intentId: current.id,
+      })
+      await whatsapp.enqueueOutbox({
+        eventKey: `quote-expired:${current.id}`,
+        topic: "whatsapp.quote_expired",
+        payload: {
+          order_intent_id: current.id,
+          cart_id: current.cart_id,
+        },
+      })
+      logger.info(`Expired WhatsApp quote ${current.id}.`)
+    }
+  }
 }

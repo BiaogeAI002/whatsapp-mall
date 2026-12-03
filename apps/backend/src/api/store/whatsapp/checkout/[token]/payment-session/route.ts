@@ -185,6 +185,14 @@ export async function POST(
       input: {
         payment_collection_id: paymentCollectionId,
         provider_id: "pp_stripe_stripe",
+        data: {
+          metadata: {
+            whatsapp_order_intent_id: parsed.intentId,
+            whatsapp_cart_id: parsed.cartId,
+            whatsapp_instance_id:
+              process.env.INSTANCE_ID ?? intent.instance_id,
+          },
+        },
       },
     })
     session = result.result

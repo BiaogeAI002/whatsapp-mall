@@ -4,7 +4,7 @@
 
 Error: JWT_SECRET must be a non-local production secret of at least 32 characters.
     at assertProductionConfiguration (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:25:13)
-    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:67:1)
+    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:104:1)
     at Module._compile (node:internal/modules/cjs/loader:1705:14)
     at Module._extensions..js (node:internal/modules/cjs/loader:1838:10)
     at Module.load (node:internal/modules/cjs/loader:1441:32)
@@ -16,18 +16,64 @@ Error: JWT_SECRET must be a non-local production secret of at least 32 character
   __isMedusaError: true,
   type: 'invalid_data',
   code: undefined,
-  date: 2026-12-03T11:09:49.823Z
+  date: 2026-12-03T11:26:15.271Z
 }
 
 Node.js v22.22.1
 local_secret_exit=1
-/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:47
+/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:53
+    throw new MedusaError(
+    ^
+
+Error: DATABASE_URL must not use the local/default database password in production.
+    at assertProductionConfiguration (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:53:11)
+    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:104:1)
+    at Module._compile (node:internal/modules/cjs/loader:1705:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1838:10)
+    at Module.load (node:internal/modules/cjs/loader:1441:32)
+    at Module._load (node:internal/modules/cjs/loader:1263:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    at Module.require (node:internal/modules/cjs/loader:1463:12)
+    at require (node:internal/modules/helpers:147:16) {
+  __isMedusaError: true,
+  type: 'invalid_data',
+  code: undefined,
+  date: 2026-12-03T11:26:15.960Z
+}
+
+Node.js v22.22.1
+default_db_password_exit=1
+/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:65
+      throw new MedusaError(
+      ^
+
+Error: STORE_CORS must use production origins, not localhost.
+    at assertProductionConfiguration (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:65:13)
+    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:104:1)
+    at Module._compile (node:internal/modules/cjs/loader:1705:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1838:10)
+    at Module.load (node:internal/modules/cjs/loader:1441:32)
+    at Module._load (node:internal/modules/cjs/loader:1263:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    at Module.require (node:internal/modules/cjs/loader:1463:12)
+    at require (node:internal/modules/helpers:147:16) {
+  __isMedusaError: true,
+  type: 'invalid_data',
+  code: undefined,
+  date: 2026-12-03T11:26:16.645Z
+}
+
+Node.js v22.22.1
+localhost_origins_exit=1
+/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:84
     throw new MedusaError(
     ^
 
 Error: WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS must be false in production.
-    at assertProductionConfiguration (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:47:11)
-    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:67:1)
+    at assertProductionConfiguration (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:84:11)
+    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:104:1)
     at Module._compile (node:internal/modules/cjs/loader:1705:14)
     at Module._extensions..js (node:internal/modules/cjs/loader:1838:10)
     at Module.load (node:internal/modules/cjs/loader:1441:32)
@@ -39,31 +85,8 @@ Error: WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS must be false in production.
   __isMedusaError: true,
   type: 'invalid_data',
   code: undefined,
-  date: 2026-12-03T11:09:50.512Z
+  date: 2026-12-03T11:26:17.327Z
 }
 
 Node.js v22.22.1
 unsigned_payload_exit=1
-/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:40
-      throw new MedusaError(
-      ^
-
-Error: INSTANCE_ID is required in production.
-    at assertProductionConfiguration (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:40:13)
-    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend/medusa-config.js:67:1)
-    at Module._compile (node:internal/modules/cjs/loader:1705:14)
-    at Module._extensions..js (node:internal/modules/cjs/loader:1838:10)
-    at Module.load (node:internal/modules/cjs/loader:1441:32)
-    at Module._load (node:internal/modules/cjs/loader:1263:12)
-    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
-    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
-    at Module.require (node:internal/modules/cjs/loader:1463:12)
-    at require (node:internal/modules/helpers:147:16) {
-  __isMedusaError: true,
-  type: 'invalid_data',
-  code: undefined,
-  date: 2026-12-03T11:09:51.188Z
-}
-
-Node.js v22.22.1
-missing_instance_exit=1

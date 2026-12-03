@@ -35,6 +35,7 @@ describe("processInboxEvent cleanup", () => {
   }
   const whatsapp = {
     listInboxEvents: jest.fn(),
+    listOrderIntents: jest.fn(),
     claimInboxEvent: jest.fn(),
     createOrderIntent: jest.fn(),
     getRetailerMapping: jest.fn(),
@@ -42,6 +43,7 @@ describe("processInboxEvent cleanup", () => {
     markOrderIntentReady: jest.fn(),
     markOrderIntentFailed: jest.fn(),
     markInboxProcessed: jest.fn(),
+    cancelPendingOutbox: jest.fn(),
     enqueueOutbox: jest.fn(),
   }
   const query = {
@@ -74,7 +76,15 @@ describe("processInboxEvent cleanup", () => {
         processing_status: "pending",
       },
     ])
-    whatsapp.claimInboxEvent.mockResolvedValue(true)
+    whatsapp.claimInboxEvent.mockResolvedValue("inbox-owner")
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "pending",
+        cart_id: "cart-1",
+        reservation_ids: ["reservation-1"],
+      },
+    ])
     whatsapp.createOrderIntent.mockResolvedValue({
       intent: {
         id: "intent-1",
@@ -183,7 +193,41 @@ describe("processInboxEvent cleanup", () => {
     expect(mockedCreateCartWorkflow).not.toHaveBeenCalled()
     expect(whatsapp.markInboxProcessed).toHaveBeenCalledWith({
       eventId: "inbox-1",
+      ownerToken: "inbox-owner",
       status: "ignored",
+    })
+  })
+
+  it("keeps ready checkout resources and invalidates only the dead checkout link", async () => {
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "ready",
+        cart_id: "cart-1",
+        reservation_ids: ["reservation-1"],
+      },
+    ])
+
+    await expect(
+      processInboxEvent(container as never, "inbox-1")
+    ).resolves.toEqual({
+      status: "ready_with_error",
+      intentId: "intent-1",
+      error: "simulated ready transition failure",
+    })
+    expect(whatsapp.cancelPendingOutbox).toHaveBeenCalledWith({
+      eventKey: "checkout-link:intent-1",
+      reason:
+        "Inbox post-processing failed: simulated ready transition failure",
+    })
+    expect(cartService.deleteCarts).not.toHaveBeenCalled()
+    expect(mockedDeleteReservationsWorkflow).not.toHaveBeenCalled()
+    expect(whatsapp.markOrderIntentFailed).not.toHaveBeenCalled()
+    expect(whatsapp.markInboxProcessed).toHaveBeenCalledWith({
+      eventId: "inbox-1",
+      ownerToken: "inbox-owner",
+      status: "processed",
+      error: "simulated ready transition failure",
     })
   })
 })

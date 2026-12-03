@@ -11,6 +11,7 @@ export const WhatsAppStripeEvent = model
       .enum(["received", "processing", "processed", "ignored", "failed", "dead"])
       .default("received"),
     attempts: model.number().default(0),
+    claim_owner: model.text().nullable(),
     available_at: model.dateTime(),
     lease_until: model.dateTime().nullable(),
     last_error: model.text().nullable(),

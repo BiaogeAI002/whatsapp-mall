@@ -19,15 +19,33 @@ export default async function dispatchWhatsAppOutboxJob(
     topic: string
     payload: Record<string, unknown>
     attempts: number
+    claim_owner: string
   }>
 
   for (const event of events) {
     const payload = event.payload
+    if (event.topic === "ops.payment_alert") {
+      const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+      logger.error(
+        `PAYMENT ALERT ${JSON.stringify({
+          event_id: event.id,
+          ...payload,
+        })}`
+      )
+      await whatsapp.markOutboxSent({
+        eventId: event.id,
+        ownerToken: event.claim_owner,
+      })
+      continue
+    }
     if (
       event.topic !== "whatsapp.checkout_link.ready" &&
       event.topic !== "whatsapp.order_confirmation"
     ) {
-      await whatsapp.markOutboxSent(event.id)
+      await whatsapp.markOutboxSent({
+        eventId: event.id,
+        ownerToken: event.claim_owner,
+      })
       continue
     }
 
@@ -51,10 +69,14 @@ export default async function dispatchWhatsAppOutboxJob(
                 order_id: String(payload.order_id ?? ""),
               },
       })
-      await whatsapp.markOutboxSent(event.id)
+      await whatsapp.markOutboxSent({
+        eventId: event.id,
+        ownerToken: event.claim_owner,
+      })
     } catch (error) {
       await whatsapp.markOutboxRetry({
         eventId: event.id,
+        ownerToken: event.claim_owner,
         error: error instanceof Error ? error.message : String(error),
       })
     }

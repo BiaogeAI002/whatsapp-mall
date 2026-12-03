@@ -69,6 +69,16 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
         service.claimInboxEvent(event.id),
       ])
       expect(claims.filter(Boolean)).toHaveLength(1)
+      const ownerToken = claims.find(
+        (claim): claim is NonNullable<typeof claim> => Boolean(claim)
+      )!
+      expect(
+        await service.markInboxProcessed({
+          eventId: event.id,
+          ownerToken: "stale-owner",
+          status: "processed",
+        })
+      ).toHaveLength(0)
 
       await service.updateInboxEvents({
         selector: { id: event.id },
@@ -80,7 +90,29 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       expect(
         (await service.pendingInboxEvents()).map((candidate) => candidate.id)
       ).toContain(event.id)
-      expect(await service.claimInboxEvent(event.id)).toBe(true)
+      expect(await service.claimInboxEvent(event.id)).toEqual(expect.any(String))
+    })
+
+    it("moves an inbox event to dead after its final abandoned lease", async () => {
+      const [event] = await service.createInboxEvents([
+        {
+          instance_id: "instance-test",
+          waba_id: "waba-test",
+          message_id: "wamid.dead",
+          event_type: "order",
+          payload: {},
+          processing_status: "processing",
+          attempts: 5,
+          lease_until: new Date(Date.now() - 1_000),
+        },
+      ])
+
+      expect(await service.claimInboxEvent(event.id)).toBeNull()
+      const [dead] = await service.listInboxEvents(
+        { id: event.id },
+        { take: 1 }
+      )
+      expect(dead.processing_status).toBe("dead")
     })
 
     it("deduplicates order intents under concurrent delivery", async () => {
@@ -131,6 +163,40 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       ).toBe(true)
     })
 
+    it("guards ready and failed intent transitions with compare-and-set", async () => {
+      const { intent } = await createIntent("wamid.cas")
+      await service.markOrderIntentReady({
+        intentId: intent.id,
+        cartId: "cart-cas",
+        cartTotal: 60,
+        reservationIds: ["reservation-cas"],
+        checkoutUrl: "http://localhost/checkout?token=cas",
+        checkoutNonceHash: "nonce-cas",
+      })
+
+      await service.markOrderIntentFailed({
+        intentId: intent.id,
+        code: "late_failure",
+        message: "must not overwrite ready",
+      })
+      let [current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("ready")
+
+      await service.markOrderIntentExpired({ intentId: intent.id })
+      await expect(
+        service.markOrderIntentReady({
+          intentId: intent.id,
+          cartId: "cart-cas",
+          cartTotal: 60,
+          reservationIds: ["reservation-cas"],
+          checkoutUrl: "http://localhost/checkout?token=stale",
+          checkoutNonceHash: "nonce-stale",
+        })
+      ).rejects.toThrow(/no longer pending/)
+      ;[current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("expired")
+    })
+
     it("claims outbox work once and moves exhausted retries to dead", async () => {
       await service.enqueueOutbox({
         eventKey: "outbox.claim",
@@ -145,6 +211,12 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       ])
       const claimed = claims.flat()
       expect(claimed).toHaveLength(1)
+      expect(
+        await service.markOutboxSent({
+          eventId: claimed[0].id,
+          ownerToken: "stale-owner",
+        })
+      ).toHaveLength(0)
 
       await service.updateOutboxEvents({
         selector: { id: claimed[0].id },
@@ -152,6 +224,7 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       })
       await service.markOutboxRetry({
         eventId: claimed[0].id,
+        ownerToken: claimed[0].claim_owner,
         error: "provider failed",
       })
       const [event] = await service.listOutboxEvents(
@@ -202,7 +275,14 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
         service.claimStripeEvents(1),
         service.claimStripeEvents(1),
       ])
-      expect(claims.flat()).toHaveLength(1)
+      const claimed = claims.flat()
+      expect(claimed).toHaveLength(1)
+      expect(
+        await service.markStripeEventProcessed({
+          eventId: claimed[0].id,
+          ownerToken: "stale-owner",
+        })
+      ).toHaveLength(0)
     })
   },
 })

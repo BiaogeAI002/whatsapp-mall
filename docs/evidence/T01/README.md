@@ -6,9 +6,13 @@
 ## 一键启动
 
 ```bash
-docker compose -f infra/compose.yml -f infra/compose.local.yml up -d --build
+./scripts/t01-up.sh
 docker compose -f infra/compose.yml -f infra/compose.local.yml ps
 ```
+
+The startup script injects the seed-created publishable API key into the
+storefront container, so `/checkout` works without a manual database query or
+container recreation.
 
 服务入口：
 
@@ -52,13 +56,16 @@ pnpm --filter @whatsapp-mall/storefront build
 - `smoke.log`：Compose 健康检查、webhook、幂等、Cart、Stripe 阻塞和订单 fallback 输出
 - `expiry.log`：注入业务时间后，过期报价被标记并释放库存
 - `invalid-signature.log`：非法 Meta webhook 签名返回 401
-- `quality.log`：typecheck、lint、unit / module integration test、build、contracts check 输出
-- `integration-modules.log`：claim 并发、intent 去重、checkout nonce、Outbox dead letter、Stripe 去重
+- `t01-up.log`：一键启动、seed publishable key、注入 storefront 并构建
+- `quality.log`：typecheck、lint、22 个单测、integration 命令 16 个结果（7 DB-backed + 9 domain unit）、build、contracts check
+- `integration-modules.log`：claim owner、intent CAS、checkout nonce、Outbox dead letter、Stripe 去重
+- `migration-up-down-up.log`：WhatsApp migration `up → down → up`，并验证 claim_owner 列 3 → 0 → 3
 - `docker-build.log`：Node 22.22.0 镜像、后端与结账页生产构建结果
 - `compose-ps.log`：四服务健康状态
 - `compose-base-config.log`：生产基础 Compose 配置，无 `network_mode: host`
 - `compose-config.log`：最终本地 Compose 合并配置，端口绑定和 local host-network override
-- `production-guard.log`：生产 secret、unsigned payload、`INSTANCE_ID` 启动断言
+- `production-guard.log`：生产 secret、默认 DB 密码、localhost origins、unsigned payload 断言
+- `frontend-production-guard.log`：生产 storefront 拒绝 localhost backend URL
 - `checkout-eur60.png`：已完成订单页显示 Order ID 与 `€60.00`
 - `valkey.txt`：Valkey 版本和 AOF 状态
 - `meta-policy.md`：Meta order webhook 与 Business App 政策核实记录
@@ -71,7 +78,9 @@ pnpm --filter @whatsapp-mall/storefront build
 
 - Stripe test PaymentIntent/Payment Element 的真实会话
 - Stripe CLI test webhook 与 test refund
+- `conversation_cart` 交互行为；当前仅有 schema/model，未宣称验证
 - Meta 测试号真实发送
 - 2026-11-15 Business App 订单工具下线的官方页面确认
+- GitHub Actions 实际执行（账单/额度未解决；workflow 已就位，不等同于 CI 通过）
 
 以上均未被冒烟脚本伪造为成功。

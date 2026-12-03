@@ -42,7 +42,8 @@ export async function processInboxEvent(
   if (!event) {
     return { status: "skipped" as const }
   }
-  if (!(await whatsapp.claimInboxEvent(event.id))) {
+  const inboxOwner = await whatsapp.claimInboxEvent(event.id)
+  if (!inboxOwner) {
     return { status: "claimed_elsewhere" as const }
   }
 
@@ -54,6 +55,7 @@ export async function processInboxEvent(
   if (!message) {
     await whatsapp.markInboxProcessed({
       eventId: event.id,
+      ownerToken: inboxOwner,
       status: "ignored",
       error: "No supported WhatsApp order message was found.",
     })
@@ -78,6 +80,7 @@ export async function processInboxEvent(
     })
     await whatsapp.markInboxProcessed({
       eventId: event.id,
+      ownerToken: inboxOwner,
       status: "failed",
       error,
     })
@@ -95,11 +98,19 @@ export async function processInboxEvent(
   })
 
   if (intent.status === "ready") {
-    await whatsapp.markInboxProcessed({ eventId: event.id, status: "processed" })
+    await whatsapp.markInboxProcessed({
+      eventId: event.id,
+      ownerToken: inboxOwner,
+      status: "processed",
+    })
     return { status: "duplicate_ready" as const, intentId: intent.id }
   }
   if (["completed", "expired", "failed"].includes(intent.status)) {
-    await whatsapp.markInboxProcessed({ eventId: event.id, status: "ignored" })
+    await whatsapp.markInboxProcessed({
+      eventId: event.id,
+      ownerToken: inboxOwner,
+      status: "ignored",
+    })
     return { status: "terminal" as const, intentId: intent.id }
   }
 
@@ -330,7 +341,11 @@ export async function processInboxEvent(
       },
     })
 
-    await whatsapp.markInboxProcessed({ eventId: event.id, status: "processed" })
+    await whatsapp.markInboxProcessed({
+      eventId: event.id,
+      ownerToken: inboxOwner,
+      status: "processed",
+    })
 
     return {
       status: "ready" as const,
@@ -346,6 +361,48 @@ export async function processInboxEvent(
         error instanceof Error ? error.stack ?? messageText : messageText
       }`
     )
+    const [latestIntent] = await whatsapp.listOrderIntents(
+      { id: intent.id },
+      { take: 1 }
+    )
+    if (
+      latestIntent?.status === "ready" ||
+      latestIntent?.status === "completed"
+    ) {
+      // Once the quote is ready its Cart and reservation belong to the customer.
+      // Invalidate only the unsent checkout-link message so retrying Inbox work
+      // cannot delete live checkout resources or leave a queued dead link.
+      await whatsapp.cancelPendingOutbox({
+        eventKey: `checkout-link:${intent.id}`,
+        reason: `Inbox post-processing failed: ${messageText}`,
+      })
+      await whatsapp.markInboxProcessed({
+        eventId: event.id,
+        ownerToken: inboxOwner,
+        status: "processed",
+        error: messageText,
+      })
+      logger.error(
+        `WhatsApp inbox ${event.id} failed after intent ${intent.id} became ${latestIntent.status}; kept Cart and reservation.`
+      )
+      return {
+        status: "ready_with_error" as const,
+        intentId: intent.id,
+        error: messageText,
+      }
+    }
+    if (latestIntent?.status === "expired") {
+      await whatsapp.markInboxProcessed({
+        eventId: event.id,
+        ownerToken: inboxOwner,
+        status: "ignored",
+        error: messageText,
+      })
+      return {
+        status: "terminal" as const,
+        intentId: intent.id,
+      }
+    }
     const cleanupErrors = await releaseInboxSideEffects(
       container,
       createdCartId,
@@ -360,6 +417,7 @@ export async function processInboxEvent(
     })
     await whatsapp.markInboxProcessed({
       eventId: event.id,
+      ownerToken: inboxOwner,
       status: "failed",
       error: messageText,
     })

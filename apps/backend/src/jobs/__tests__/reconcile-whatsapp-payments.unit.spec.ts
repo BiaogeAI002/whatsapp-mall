@@ -1,15 +1,18 @@
-import {
-  ContainerRegistrationKeys,
-  Modules,
-} from "@medusajs/framework/utils"
-import { completeCartWorkflow } from "@medusajs/medusa/core-flows"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import reconcileWhatsAppPaymentsJob from "../reconcile-whatsapp-payments"
 
-jest.mock("@medusajs/medusa/core-flows", () => ({
-  completeCartWorkflow: jest.fn(),
+jest.mock("../../workflows/reconcile-whatsapp-payment", () => ({
+  withWhatsAppPaymentLock: jest.fn(
+    async (_container, _intentId, job: () => Promise<unknown>) => job()
+  ),
+  reconcileSuccessfulPayment: jest.fn(),
 }))
+import {
+  reconcileSuccessfulPayment,
+  withWhatsAppPaymentLock,
+} from "../../workflows/reconcile-whatsapp-payment"
 
-const mockedCompleteCart = jest.mocked(completeCartWorkflow)
+const mockedReconcilePayment = jest.mocked(reconcileSuccessfulPayment)
 
 describe("Stripe payment reconciliation", () => {
   const whatsapp = {
@@ -21,11 +24,6 @@ describe("Stripe payment reconciliation", () => {
     markStripeEventProcessed: jest.fn(),
     markStripeEventRetry: jest.fn(),
   }
-  const locking = {
-    execute: jest.fn(async (_key: string, job: () => Promise<unknown>) =>
-      job()
-    ),
-  }
   const logger = {
     info: jest.fn(),
     error: jest.fn(),
@@ -33,7 +31,6 @@ describe("Stripe payment reconciliation", () => {
   const container = {
     resolve: jest.fn((key: string) => {
       if (key === "whatsapp") return whatsapp
-      if (key === Modules.LOCKING) return locking
       if (key === ContainerRegistrationKeys.LOGGER) return logger
       throw new Error(`Unexpected container key ${key}`)
     }),
@@ -48,39 +45,45 @@ describe("Stripe payment reconciliation", () => {
         event_type: "payment_intent.succeeded",
         intent_id: null,
         attempts: 1,
+        claim_owner: "stripe-owner",
         payload: { data: { object: { id: "pi_1" } } },
       },
     ])
-    whatsapp.listOrderIntents.mockResolvedValue([])
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "ready",
+        cart_id: "cart-1",
+      },
+    ])
     whatsapp.findIntentByPaymentIntent.mockResolvedValue({
       id: "intent-1",
       status: "ready",
       cart_id: "cart-1",
     })
-    mockedCompleteCart.mockReturnValue({
-      run: jest.fn().mockResolvedValue({ result: { id: "order-1" } }),
-    } as never)
+    mockedReconcilePayment.mockResolvedValue({
+      action: "completed",
+      orderId: "order-1",
+    })
   })
 
   it("completes the Cart from the provider event when the browser closes", async () => {
     await reconcileWhatsAppPaymentsJob(container as never)
 
-    expect(locking.execute).toHaveBeenCalledWith(
-      "whatsapp-cart-complete:cart-1",
-      expect.any(Function),
-      expect.objectContaining({ timeout: 15, expire: 300 })
+    expect(withWhatsAppPaymentLock).toHaveBeenCalledWith(
+      container,
+      "intent-1",
+      expect.any(Function)
     )
-    expect(mockedCompleteCart).toHaveBeenCalledWith(container)
     expect(whatsapp.linkStripeEventIntent).toHaveBeenCalledWith({
       eventId: "stripe-event-row",
       intentId: "intent-1",
     })
-    expect(whatsapp.markOrderIntentCompleted).toHaveBeenCalledWith({
-      intentId: "intent-1",
-      orderId: "order-1",
-    })
     expect(whatsapp.markStripeEventProcessed).toHaveBeenCalledWith(
-      "stripe-event-row"
+      {
+        eventId: "stripe-event-row",
+        ownerToken: "stripe-owner",
+      }
     )
   })
 })

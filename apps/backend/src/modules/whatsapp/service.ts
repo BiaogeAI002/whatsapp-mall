@@ -1,9 +1,11 @@
 import type { Context } from "@medusajs/framework/types"
 import type { EntityManager } from "@medusajs/framework/mikro-orm/knex"
+import { randomUUID } from "node:crypto"
 import {
   InjectManager,
   InjectTransactionManager,
   MedusaContext,
+  MedusaError,
   MedusaService,
 } from "@medusajs/framework/utils"
 import { WhatsAppConversationCart } from "./models/conversation-cart"
@@ -40,6 +42,7 @@ type OutboxInput = {
 }
 
 const INBOX_LEASE_MS = 2 * 60 * 1000
+const INBOX_MAX_ATTEMPTS = 5
 const OUTBOX_LEASE_MS = 90 * 1000
 const CHECKOUT_NONCE_RETRY_MS = 60 * 1000
 
@@ -224,9 +227,9 @@ class WhatsAppModuleService extends MedusaService({
     },
     @MedusaContext() sharedContext?: DbContext
   ) {
-    return this.updateOrderIntents(
+    const updated = await this.updateOrderIntents(
       {
-        selector: { id: input.intentId },
+        selector: { id: input.intentId, status: "pending" },
         data: {
           cart_id: input.cartId,
           recalculated_total: input.cartTotal,
@@ -238,6 +241,13 @@ class WhatsAppModuleService extends MedusaService({
       },
       sharedContext
     )
+    if (!updated.length) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Order intent ${input.intentId} is no longer pending and cannot become ready.`
+      )
+    }
+    return updated
   }
 
   @InjectManager()
@@ -247,7 +257,7 @@ class WhatsAppModuleService extends MedusaService({
   ) {
     return this.updateOrderIntents(
       {
-        selector: { id: input.intentId },
+        selector: { id: input.intentId, status: "pending" },
         data: {
           status: "failed",
           failure_code: input.code,
@@ -311,6 +321,8 @@ class WhatsAppModuleService extends MedusaService({
         data: {
           payment_session_id: input.paymentSessionId,
           stripe_payment_intent_id: input.stripePaymentIntentId,
+          payment_intent_status: "requires_confirmation",
+          payment_last_error: null,
         },
       },
       sharedContext
@@ -319,15 +331,26 @@ class WhatsAppModuleService extends MedusaService({
 
   @InjectManager()
   async markOrderIntentCompleted(
-    input: { intentId: string; orderId: string },
+    input: {
+      intentId: string
+      orderId: string
+      latePaymentAction?: string
+    },
     @MedusaContext() sharedContext?: DbContext
   ) {
     return this.updateOrderIntents(
       {
-        selector: { id: input.intentId },
+        selector: {
+          id: input.intentId,
+          status: ["ready", "expired", "failed"],
+        },
         data: {
           status: "completed",
           completed_order_id: input.orderId,
+          payment_intent_status: "succeeded",
+          late_payment_action:
+            input.latePaymentAction ?? undefined,
+          payment_last_error: null,
         },
       },
       sharedContext
@@ -345,6 +368,105 @@ class WhatsAppModuleService extends MedusaService({
       sharedContext
     )
     return intent
+  }
+
+  @InjectManager()
+  async markOrderIntentExpired(
+    input: { intentId: string; reason?: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: { id: input.intentId, status: ["pending", "ready"] },
+        data: {
+          status: "expired",
+          expiry_blocked_reason: input.reason ?? null,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async recordPaymentIntentState(
+    input: {
+      intentId: string
+      status: string
+      amount?: number
+      currency?: string
+      latePaymentAction?: string
+      refundId?: string
+      refundedAt?: Date
+      expiryBlockedReason?: string | null
+      error?: string | null
+    },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: {
+          id: input.intentId,
+          status: ["pending", "ready", "failed", "expired", "completed"],
+        },
+        data: {
+          payment_intent_status: input.status,
+          payment_intent_amount: input.amount,
+          payment_intent_currency: input.currency,
+          late_payment_action: input.latePaymentAction,
+          refund_id: input.refundId,
+          refunded_at: input.refundedAt,
+          expiry_blocked_reason: input.expiryBlockedReason,
+          payment_last_error: input.error,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async resetPaymentSessionForRetry(
+    input: { intentId: string; paymentIntentId: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: {
+          id: input.intentId,
+          status: "ready",
+          stripe_payment_intent_id: input.paymentIntentId,
+        },
+        data: {
+          checkout_nonce_consumed_at: null,
+          payment_session_id: null,
+          stripe_payment_intent_id: null,
+          payment_intent_status: "canceled",
+          payment_last_error: null,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async markPaymentMismatch(
+    input: { intentId: string; message: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: {
+          id: input.intentId,
+          status: ["pending", "ready", "failed", "expired", "completed"],
+        },
+        data: {
+          payment_intent_status: "mismatch",
+          failure_code: "payment_mismatch",
+          failure_message: input.message,
+          payment_last_error: input.message,
+        },
+      },
+      sharedContext
+    )
   }
 
   @InjectManager()
@@ -410,16 +532,26 @@ class WhatsAppModuleService extends MedusaService({
 
   @InjectManager()
   async markInboxProcessed(
-    input: { eventId: string; status: "processed" | "failed" | "ignored"; error?: string },
+    input: {
+      eventId: string
+      ownerToken: string
+      status: "processed" | "failed" | "ignored"
+      error?: string
+    },
     @MedusaContext() sharedContext?: DbContext
   ) {
     return this.updateInboxEvents(
       {
-        selector: { id: input.eventId },
+        selector: {
+          id: input.eventId,
+          processing_status: "processing",
+          claim_owner: input.ownerToken,
+        },
         data: {
           processing_status: input.status,
           processed_at: new Date(),
           lease_until: null,
+          claim_owner: null,
           last_error: input.error,
         },
       },
@@ -433,9 +565,24 @@ class WhatsAppModuleService extends MedusaService({
     @MedusaContext() sharedContext?: DbContext
   ) {
     if (!sharedContext?.manager) {
-      return false
+      return null
     }
 
+    await sharedContext.manager.execute(
+      `update "whatsapp_inbox_event"
+       set "processing_status" = 'dead',
+           "lease_until" = null,
+           "claim_owner" = null,
+           "last_error" = coalesce("last_error", 'Lease expired after final attempt.'),
+           "updated_at" = now()
+       where "deleted_at" is null
+         and "processing_status" = 'processing'
+         and "lease_until" <= now()
+         and "attempts" >= ?`,
+      [INBOX_MAX_ATTEMPTS]
+    )
+
+    const ownerToken = randomUUID()
     // Claiming is one conditional UPDATE, so both the HTTP fast-path processor
     // and the retry worker are serialized. An expired lease is reclaimable when
     // a process crashes after claim but before it records the terminal state.
@@ -444,8 +591,10 @@ class WhatsAppModuleService extends MedusaService({
        set "processing_status" = 'processing',
            "attempts" = "attempts" + 1,
            "lease_until" = now() + (? * interval '1 millisecond'),
+           "claim_owner" = ?,
            "updated_at" = now()
        where "id" = ?
+         and "attempts" < ?
          and (
            "processing_status" = 'pending'
            or (
@@ -455,10 +604,10 @@ class WhatsAppModuleService extends MedusaService({
          )
          and "deleted_at" is null
        returning "id"`,
-      [INBOX_LEASE_MS, eventId]
+      [INBOX_LEASE_MS, ownerToken, eventId, INBOX_MAX_ATTEMPTS]
     )
 
-    return claimed.length > 0
+    return claimed.length > 0 ? ownerToken : null
   }
 
   @InjectManager()
@@ -701,6 +850,7 @@ class WhatsAppModuleService extends MedusaService({
       `update "whatsapp_outbox_event"
        set "status" = 'dead',
            "lease_until" = null,
+           "claim_owner" = null,
            "last_error" = coalesce("last_error", 'Lease expired after final attempt.'),
            "updated_at" = now()
        where "deleted_at" is null
@@ -710,6 +860,7 @@ class WhatsAppModuleService extends MedusaService({
       [now]
     )
 
+    const ownerToken = randomUUID()
     const rows = await sharedContext.manager.execute(
       `with candidates as (
          select "id"
@@ -729,28 +880,62 @@ class WhatsAppModuleService extends MedusaService({
        set "status" = 'processing',
            "attempts" = event."attempts" + 1,
            "lease_until" = ?,
+           "claim_owner" = ?,
            "updated_at" = now()
        from candidates
        where event."id" = candidates."id"
-       returning event."id", event."topic", event."payload", event."attempts"`,
-      [now, now, limit, new Date(now.getTime() + OUTBOX_LEASE_MS)]
+       returning event."id", event."topic", event."payload", event."attempts",
+                 event."claim_owner"`,
+      [
+        now,
+        now,
+        limit,
+        new Date(now.getTime() + OUTBOX_LEASE_MS),
+        ownerToken,
+      ]
     )
     return rows
   }
 
   @InjectManager()
   async markOutboxSent(
-    eventId: string,
+    input: { eventId: string; ownerToken: string },
     @MedusaContext() sharedContext?: DbContext
   ) {
     return this.updateOutboxEvents(
       {
-        selector: { id: eventId, status: "processing" },
+        selector: {
+          id: input.eventId,
+          status: "processing",
+          claim_owner: input.ownerToken,
+        },
         data: {
           status: "sent",
           sent_at: new Date(),
           lease_until: null,
+          claim_owner: null,
           last_error: null,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async cancelPendingOutbox(
+    input: { eventKey: string; reason: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOutboxEvents(
+      {
+        selector: {
+          event_key: input.eventKey,
+          status: ["pending", "failed"],
+        },
+        data: {
+          status: "dead",
+          last_error: input.reason,
+          lease_until: null,
         },
       },
       sharedContext
@@ -761,6 +946,7 @@ class WhatsAppModuleService extends MedusaService({
   async markOutboxRetry(
     input: {
       eventId: string
+      ownerToken: string
       error: string
       maxAttempts?: number
       now?: Date
@@ -782,11 +968,16 @@ class WhatsAppModuleService extends MedusaService({
     const backoffMs = Math.min(15 * 60 * 1000, 5000 * 2 ** (event.attempts - 1))
     return this.updateOutboxEvents(
       {
-        selector: { id: event.id, status: "processing" },
+        selector: {
+          id: event.id,
+          status: "processing",
+          claim_owner: input.ownerToken,
+        },
         data: {
           status: exhausted ? "dead" : "failed",
           available_at: new Date(now.getTime() + backoffMs),
           lease_until: null,
+          claim_owner: null,
           last_error: input.error,
         },
       },
@@ -807,6 +998,7 @@ class WhatsAppModuleService extends MedusaService({
       `update "whatsapp_stripe_event"
        set "status" = 'dead',
            "lease_until" = null,
+           "claim_owner" = null,
            "last_error" = coalesce("last_error", 'Lease expired after final attempt.'),
            "updated_at" = now()
        where "deleted_at" is null
@@ -815,6 +1007,7 @@ class WhatsAppModuleService extends MedusaService({
          and "attempts" >= 8`,
       [now]
     )
+    const ownerToken = randomUUID()
     return sharedContext.manager.execute(
       `with candidates as (
          select "id"
@@ -834,12 +1027,19 @@ class WhatsAppModuleService extends MedusaService({
        set "status" = 'processing',
            "attempts" = event."attempts" + 1,
            "lease_until" = ?,
+           "claim_owner" = ?,
            "updated_at" = now()
        from candidates
        where event."id" = candidates."id"
        returning event."id", event."stripe_event_id", event."event_type",
-                 event."intent_id", event."attempts"`,
-      [now, now, limit, new Date(now.getTime() + OUTBOX_LEASE_MS)]
+                 event."intent_id", event."attempts", event."claim_owner"`,
+      [
+        now,
+        now,
+        limit,
+        new Date(now.getTime() + OUTBOX_LEASE_MS),
+        ownerToken,
+      ]
     )
   }
 
@@ -859,16 +1059,21 @@ class WhatsAppModuleService extends MedusaService({
 
   @InjectManager()
   async markStripeEventProcessed(
-    eventId: string,
+    input: { eventId: string; ownerToken: string },
     @MedusaContext() sharedContext?: DbContext
   ) {
     return this.updateStripeEvents(
       {
-        selector: { id: eventId, status: "processing" },
+        selector: {
+          id: input.eventId,
+          status: "processing",
+          claim_owner: input.ownerToken,
+        },
         data: {
           status: "processed",
           processed_at: new Date(),
           lease_until: null,
+          claim_owner: null,
           last_error: null,
         },
       },
@@ -880,6 +1085,7 @@ class WhatsAppModuleService extends MedusaService({
   async markStripeEventRetry(
     input: {
       eventId: string
+      ownerToken: string
       error: string
       ignored?: boolean
       maxAttempts?: number
@@ -901,11 +1107,16 @@ class WhatsAppModuleService extends MedusaService({
     const backoffMs = Math.min(15 * 60 * 1000, 5000 * 2 ** (event.attempts - 1))
     return this.updateStripeEvents(
       {
-        selector: { id: event.id, status: "processing" },
+        selector: {
+          id: event.id,
+          status: "processing",
+          claim_owner: input.ownerToken,
+        },
         data: {
           status: input.ignored ? "ignored" : exhausted ? "dead" : "failed",
           available_at: new Date(now.getTime() + backoffMs),
           lease_until: null,
+          claim_owner: null,
           last_error: input.error,
           processed_at: input.ignored ? now : null,
         },

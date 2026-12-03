@@ -9,9 +9,10 @@ export const WhatsAppInboxEvent = model
     event_type: model.enum(["order", "message", "status", "unknown"]),
     payload: model.json(),
     processing_status: model
-      .enum(["pending", "processing", "processed", "failed", "ignored"])
+      .enum(["pending", "processing", "processed", "failed", "ignored", "dead"])
       .default("pending"),
     attempts: model.number().default(0),
+    claim_owner: model.text().nullable(),
     last_error: model.text().nullable(),
     lease_until: model.dateTime().nullable(),
     processed_at: model.dateTime().nullable(),

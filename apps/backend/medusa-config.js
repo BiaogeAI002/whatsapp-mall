@@ -43,6 +43,43 @@ function assertProductionConfiguration() {
       )
     }
   }
+  const databaseUrl = new URL(process.env.DATABASE_URL)
+  const databasePassword = decodeURIComponent(databaseUrl.password)
+  if (
+    !databasePassword ||
+    databasePassword === "medusa_local_only" ||
+    databasePassword.length < 16
+  ) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "DATABASE_URL must not use the local/default database password in production."
+    )
+  }
+  for (const name of ["STORE_CORS", "ADMIN_CORS", "AUTH_CORS"]) {
+    if (
+      !process.env[name] ||
+      /(?:^|[/,])(?:localhost|127\.0\.0\.1)(?::|\/|,|$)/i.test(
+        process.env[name]
+      )
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `${name} must use production origins, not localhost.`
+      )
+    }
+  }
+  for (const name of ["CHECKOUT_BASE_URL", "REDIS_URL"]) {
+    if (
+      /(?:^|\/\/)(?:localhost|127\.0\.0\.1)(?::|\/|$)/i.test(
+        process.env[name]
+      )
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `${name} must not point at localhost in production.`
+      )
+    }
+  }
   if (process.env.WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS === "true") {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,

@@ -10,6 +10,20 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
 
     steps:
       - uses: actions/checkout@v4
@@ -27,12 +41,30 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm --filter @whatsapp-mall/backend test
+      - run: pnpm --filter @whatsapp-mall/backend test:integration:modules
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+      - run: createdb -h 127.0.0.1 -U postgres whatsapp_mall_ci
+        env:
+          PGPASSWORD: postgres
+      - run: pnpm --filter @whatsapp-mall/backend db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/whatsapp_mall_ci
+      - run: pnpm --filter @whatsapp-mall/backend exec medusa db:rollback whatsapp
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/whatsapp_mall_ci
+      - run: pnpm --filter @whatsapp-mall/backend db:migrate
+        env:
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/whatsapp_mall_ci
       - run: pnpm --filter @whatsapp-mall/backend build
       - run: pnpm --filter @whatsapp-mall/backend contracts:check
       - run: pnpm --filter @whatsapp-mall/backend contracts:types
       - run: git diff --exit-code -- apps/backend/oas apps/storefront/src/lib/api-types.ts
       - run: pnpm --filter @whatsapp-mall/storefront build
         env:
-          NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
+          NEXT_PUBLIC_MEDUSA_BACKEND_URL: https://backend.ci.invalid
           NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: pk_ci_placeholder
           NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_ci_placeholder

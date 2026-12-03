@@ -1,0 +1,18 @@
+/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/storefront/next.config.js:11
+    throw new Error(
+    ^
+
+Error: NEXT_PUBLIC_MEDUSA_BACKEND_URL must not point at localhost in production.
+    at Object.<anonymous> (/home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/storefront/next.config.js:11:11)
+    at Module._compile (node:internal/modules/cjs/loader:1705:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1838:10)
+    at Module.load (node:internal/modules/cjs/loader:1441:32)
+    at Module._load (node:internal/modules/cjs/loader:1263:12)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    at Module.require (node:internal/modules/cjs/loader:1463:12)
+    at require (node:internal/modules/helpers:147:16)
+    at [eval]:1:1
+
+Node.js v22.22.1
+localhost_frontend_exit=1

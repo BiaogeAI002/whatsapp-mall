@@ -23,30 +23,32 @@ apps/backend lint: Done
 > TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
 
 PASS src/jobs/__tests__/reconcile-whatsapp-payments.unit.spec.ts
-PASS src/workflows/__tests__/process-whatsapp-inbox.unit.spec.ts
+PASS src/workflows/__tests__/expire-whatsapp-quotes.unit.spec.ts
 PASS src/subscribers/__tests__/order-placed.unit.spec.ts
+PASS src/workflows/__tests__/process-whatsapp-inbox.unit.spec.ts
+PASS src/workflows/__tests__/reconcile-whatsapp-payment.unit.spec.ts
 PASS src/api/store/whatsapp/checkout/__tests__/routes.unit.spec.ts
 PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
 
-Test Suites: 5 passed, 5 total
-Tests:       16 passed, 16 total
+Test Suites: 7 passed, 7 total
+Tests:       22 passed, 22 total
 Snapshots:   0 total
-Time:        3.018 s
+Time:        4.253 s, estimated 5 s
 Ran all test suites.
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
 
 > @whatsapp-mall/backend@0.0.1 test:integration:modules /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > TEST_TYPE=integration:modules NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
 
-(node:292132) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(node:341961) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
 PASS src/modules/whatsapp/__tests__/service.integration.spec.ts
 PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
 
 Test Suites: 2 passed, 2 total
-Tests:       14 passed, 14 total
+Tests:       16 passed, 16 total
 Snapshots:   0 total
-Time:        2.611 s, estimated 3 s
+Time:        2.961 s, estimated 3 s
 Ran all test suites.
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
 
@@ -63,8 +65,8 @@ Force exiting Jest: Have you considered using `--detectOpenHandles` to detect as
 [32minfo[39m:    Compiling backend source...
 [32minfo[39m:    Removing existing ".medusa/server" folder
 [32minfo[39m:    Compiling frontend source...
-[32minfo[39m:    Backend build completed successfully (6.64s)
-[32minfo[39m:    Frontend build completed successfully (7.95s)
+[32minfo[39m:    Backend build completed successfully (6.38s)
+[32minfo[39m:    Frontend build completed successfully (7.58s)
 
 > @whatsapp-mall/backend@0.0.1 contracts:check /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > node ./scripts/generate-oas.mjs /tmp/whatsapp-mall-oas && diff -u ./oas/combined.oas.json /tmp/whatsapp-mall-oas/combined.oas.json
@@ -77,24 +79,24 @@ Generated /tmp/whatsapp-mall-oas/combined.oas.json from Medusa 2.23.0 + project 
 > openapi-typescript ./oas/combined.oas.json -o ../storefront/src/lib/api-types.ts
 
 ✨ openapi-typescript 7.13.0
-🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [868.7ms]
+🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [814.3ms]
 
 > @whatsapp-mall/storefront@0.0.1 build /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/storefront
 > next build
 
 ▲ Next.js 16.5.0 (Turbopack)
-✓ Running next.config.js took 15ms
+✓ Running next.config.js took 18ms
 
   Creating an optimized production build ...
 ✓ Compiled successfully in 46ms
   Running TypeScript ...
-  Finished TypeScript in 1047ms ...
+  Finished TypeScript in 1032ms ...
   Collecting page data using 5 workers ...
   Generating static pages using 5 workers (0/4) ...
   Generating static pages using 5 workers (1/4)
   Generating static pages using 5 workers (2/4)
   Generating static pages using 5 workers (3/4)
-✓ Generating static pages using 5 workers (4/4) in 122ms
+✓ Generating static pages using 5 workers (4/4) in 116ms
   Finalizing page optimization ...
 
 Route (app)
