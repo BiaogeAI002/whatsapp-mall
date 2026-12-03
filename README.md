@@ -2,7 +2,7 @@
 
 围绕 WhatsApp 的单租户商城系统。目标是用成熟开源组件快速交付「商品上架 → WhatsApp 内选品/购物车 → 结账页 → 支付 → 发货通知 → 退款/COD」的完整购买链路，架构上预留 silo 多租户演进空间。
 
-> 当前状态：M0 方案讨论稿（v0.7，2026-12-03），**方案未落地、代码未开工**。本仓库目前只有骨架与文档。
+> 当前状态：M0 方案 v0.7 + T01 本地验证（2026-12-03）。Compose 栈和最小链路已实跑，Stripe 测试密钥与 Meta 账号仍为外部阻塞；未部署生产、未写正式业务 API。
 
 ## 技术基线（已拍板）
 
@@ -12,10 +12,11 @@
 - 订单链路：`order intent → conversation cart → Medusa Cart → 结账页 → Order`；库存预占 30 分钟，与结账链接有效期一致
 
 详见 [docs/adr/ADR-001-stack.md](docs/adr/ADR-001-stack.md)。
+实跑结论与阻塞见 [ADR-002](docs/adr/ADR-002-t01-local-validation.md) 和 [T01 证据](docs/evidence/T01/README.md)。
 
 ## 当前阶段
 
-- M0 选型与方案（进行中，讨论稿 v0.7）：技术选型已拍板（ADR-001），需求/验收/部署/安全/合规文档待评审
+- M0 选型与方案（v0.7 + T01 本地验证完成，外部密钥/账号待补）：技术选型已拍板（ADR-001）
 - M1 单租户 MVP（未开工）
 - M2 多租户升级（未开始）
 
@@ -44,6 +45,7 @@
 | [docs/architecture/component-map.md](docs/architecture/component-map.md) | 组件、功能与边界速览（组件图、复用/自研/不引入边界） |
 | [docs/adr/README.md](docs/adr/README.md) | ADR 索引与新增流程 |
 | [docs/adr/ADR-001-stack.md](docs/adr/ADR-001-stack.md) | 技术栈与组件选型（Accepted） |
+| [docs/adr/ADR-002-t01-local-validation.md](docs/adr/ADR-002-t01-local-validation.md) | T01 本地实跑结果、证据与阻塞项 |
 | [docs/product/data-model.md](docs/product/data-model.md) | 自研表数据模型（order_intent / conversation_cart / outbox 等） |
 
 ### WhatsApp 运营与商户
@@ -63,6 +65,7 @@
 | [docs/engineering/contracts.md](docs/engineering/contracts.md) | OpenAPI、事件、错误码与幂等契约 |
 | [docs/engineering/ci-cd.md](docs/engineering/ci-cd.md) | 分支策略、CI 工作流、覆盖率与发布门禁 |
 | [docs/engineering/dev-guide.md](docs/engineering/dev-guide.md) | 本地开发环境与命令 |
+| [docs/evidence/T01/README.md](docs/evidence/T01/README.md) | T01 Compose、契约与支付链路证据 |
 | [docs/product/test-plan.md](docs/product/test-plan.md) | 测试层级、测试替身与必测行为 |
 | [docs/product/evidence-index.md](docs/product/evidence-index.md) | AC → 测试证据映射与候选签收 |
 | [docs/product/i18n.md](docs/product/i18n.md) | 结账页/模板/商品翻译与 RTL 规范 |

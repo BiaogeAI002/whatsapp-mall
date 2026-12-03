@@ -1,0 +1,25 @@
+{
+  "name": "whatsapp-mall",
+  "private": true,
+  "packageManager": "pnpm@10.29.2",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm --filter @whatsapp-mall/backend dev",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "test:t01": "./scripts/t01-smoke.sh",
+    "typecheck": "pnpm -r typecheck",
+    "contracts:generate": "pnpm --filter @whatsapp-mall/backend contracts:generate",
+    "contracts:check": "pnpm --filter @whatsapp-mall/backend contracts:check"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@medusajs/telemetry",
+      "@swc/core",
+      "esbuild"
+    ]
+  }
+}

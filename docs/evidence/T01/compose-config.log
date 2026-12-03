@@ -1,0 +1,138 @@
+name: whatsapp-mall-t01
+services:
+  backend:
+    build:
+      context: /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker
+      dockerfile: infra/docker/backend.Dockerfile
+      args:
+        NODE_IMAGE: docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+        NPM_REGISTRY: https://registry.npmmirror.com
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+      valkey:
+        condition: service_healthy
+        required: true
+    environment:
+      ADMIN_CORS: http://localhost:9000
+      AUTH_CORS: http://localhost:18000,http://localhost:9000
+      CHECKOUT_BASE_URL: http://localhost:18000
+      CHECKOUT_TOKEN_SECRET: local-checkout-token-secret
+      COOKIE_SECRET: local-cookie-secret-change-me
+      DATABASE_URL: postgres://medusa:medusa_local_only@localhost:55432/whatsapp_mall
+      INSTANCE_ID: local-t01
+      JWT_SECRET: local-jwt-secret-change-me
+      M0_REGION_ID: ""
+      M0_SHIPPING_OPTION_ID: ""
+      M0_STOCK_LOCATION_ID: ""
+      MEDUSA_USE_COMPILED_MODULES: "true"
+      NODE_ENV: development
+      RECIPIENT_HASH_SECRET: ""
+      REDIS_URL: redis://localhost:56379
+      STORE_CORS: http://localhost:18000,http://localhost:9000
+      STRIPE_API_KEY: ""
+      STRIPE_WEBHOOK_SECRET: ""
+      WHATSAPP_ALLOW_UNSIGNED_TEST_PAYLOADS: "false"
+      WHATSAPP_APP_SECRET: local-whatsapp-app-secret
+      WHATSAPP_PHONE_NUMBER_ID: test-phone
+      WHATSAPP_VERIFY_TOKEN: local-whatsapp-verify-token
+      WHATSAPP_WABA_ID: test-waba
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://localhost:9000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+      interval: 5s
+      retries: 30
+      start_period: 1m0s
+    network_mode: host
+  postgres:
+    environment:
+      POSTGRES_DB: whatsapp_mall
+      POSTGRES_PASSWORD: medusa_local_only
+      POSTGRES_USER: medusa
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U medusa -d whatsapp_mall
+      timeout: 3s
+      interval: 3s
+      retries: 20
+    image: postgres:16-alpine
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 5432
+        published: "55432"
+        protocol: tcp
+    volumes:
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql/data
+        volume: {}
+  storefront:
+    build:
+      context: /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker
+      dockerfile: infra/docker/storefront.Dockerfile
+      args:
+        NODE_IMAGE: docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+        NPM_REGISTRY: https://registry.npmmirror.com
+    depends_on:
+      backend:
+        condition: service_healthy
+        required: true
+    environment:
+      NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
+      NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY: ""
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ""
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://localhost:18000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+      interval: 5s
+      retries: 30
+      start_period: 30s
+    network_mode: host
+  valkey:
+    command:
+      - valkey-server
+      - --appendonly
+      - "yes"
+    healthcheck:
+      test:
+        - CMD
+        - valkey-cli
+        - ping
+      timeout: 3s
+      interval: 3s
+      retries: 20
+    image: ghcr.io/valkey-io/valkey:8
+    networks:
+      default: null
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 6379
+        published: "56379"
+        protocol: tcp
+    volumes:
+      - type: volume
+        source: valkey-data
+        target: /data
+        volume: {}
+networks:
+  default:
+    name: whatsapp-mall-t01_default
+volumes:
+  postgres-data:
+    name: whatsapp-mall-t01_postgres-data
+  valkey-data:
+    name: whatsapp-mall-t01_valkey-data

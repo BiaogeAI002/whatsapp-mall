@@ -1,0 +1,8 @@
+packages:
+  - "apps/**"
+  - "!apps/backend/.medusa/**"
+
+onlyBuiltDependencies:
+  - "@medusajs/telemetry"
+  - "@swc/core"
+  - "esbuild"

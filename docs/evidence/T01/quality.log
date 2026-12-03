@@ -1,0 +1,111 @@
+
+> whatsapp-mall@ typecheck /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker
+> pnpm -r typecheck
+
+Scope: 2 of 3 workspace projects
+apps/backend typecheck$ tsc --noEmit
+apps/storefront typecheck$ tsc --noEmit
+apps/storefront typecheck: Done
+apps/backend typecheck: Done
+
+> whatsapp-mall@ lint /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker
+> pnpm -r lint
+
+Scope: 2 of 3 workspace projects
+apps/backend lint$ medusa lint
+apps/storefront lint$ tsc --noEmit
+apps/storefront lint: Done
+apps/backend lint: [32minfo[39m:    Linting project...
+apps/backend lint: [32minfo[39m:    No lint issues found.
+apps/backend lint: Done
+
+> @whatsapp-mall/backend@0.0.1 test /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
+> TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
+
+PASS src/workflows/__tests__/reconcile-whatsapp-payment.unit.spec.ts
+PASS src/workflows/__tests__/process-whatsapp-inbox.unit.spec.ts
+PASS src/jobs/__tests__/reconcile-whatsapp-payments.unit.spec.ts
+PASS src/workflows/__tests__/expire-whatsapp-quotes.unit.spec.ts
+PASS src/subscribers/__tests__/order-placed.unit.spec.ts
+PASS src/modules/whatsapp/__tests__/stripe-client.unit.spec.ts
+PASS src/api/store/whatsapp/checkout/__tests__/routes.unit.spec.ts
+PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
+
+Test Suites: 8 passed, 8 total
+Tests:       37 passed, 37 total
+Snapshots:   0 total
+Time:        4.773 s, estimated 5 s
+Ran all test suites.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
+
+> @whatsapp-mall/backend@0.0.1 test:integration:modules /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
+> TEST_TYPE=integration:modules NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
+
+(node:426880) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS src/modules/whatsapp/__tests__/service.integration.spec.ts (5.031 s)
+PASS src/modules/whatsapp/__tests__/stripe-client.unit.spec.ts
+PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
+
+Test Suites: 3 passed, 3 total
+Tests:       23 passed, 23 total
+Snapshots:   0 total
+Time:        5.88 s, estimated 6 s
+Ran all test suites.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
+
+> @whatsapp-mall/backend@0.0.1 build /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
+> medusa build
+
+[32minfo[39m:    redisUrl not found. A fake redis instance will be used.
+[32minfo[39m:    Generating types...
+[32minfo[39m:    No link to load from /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
+[32minfo[39m:    No link to load from /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
+[32minfo[39m:    Types generated successfully
+[32minfo[39m:    Linting project...
+[32minfo[39m:    Starting build...
+[32minfo[39m:    Compiling backend source...
+[32minfo[39m:    Removing existing ".medusa/server" folder
+[32minfo[39m:    Compiling frontend source...
+[32minfo[39m:    Backend build completed successfully (6.56s)
+[32minfo[39m:    Frontend build completed successfully (7.70s)
+
+> @whatsapp-mall/backend@0.0.1 contracts:check /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
+> node ./scripts/generate-oas.mjs /tmp/whatsapp-mall-oas && diff -u ./oas/combined.oas.json /tmp/whatsapp-mall-oas/combined.oas.json
+
+🔵 Prefixing admin tags and operationId with Admin
+🔵 Prefixing store tags and operationId with Store
+Generated /tmp/whatsapp-mall-oas/combined.oas.json from Medusa 2.23.0 + project routes, stamped 2.23.0.
+
+> @whatsapp-mall/backend@0.0.1 contracts:types /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
+> openapi-typescript ./oas/combined.oas.json -o ../storefront/src/lib/api-types.ts
+
+✨ openapi-typescript 7.13.0
+🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [848.4ms]
+
+> @whatsapp-mall/storefront@0.0.1 build /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/storefront
+> next build
+
+▲ Next.js 16.5.0 (Turbopack)
+✓ Running next.config.js took 15ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 49ms
+  Running TypeScript ...
+  Finished TypeScript in 1024ms ...
+  Collecting page data using 5 workers ...
+  Generating static pages using 5 workers (0/4) ...
+  Generating static pages using 5 workers (1/4)
+  Generating static pages using 5 workers (2/4)
+  Generating static pages using 5 workers (3/4)
+✓ Generating static pages using 5 workers (4/4) in 118ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+└ ƒ /checkout
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

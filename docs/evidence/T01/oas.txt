@@ -1,0 +1,4 @@
+runtime_medusa_version=2.23.0
+oas_info_version=2.23.0
+custom_paths=3
+d004385e2b6068be5602aec429133d49cbf8a35e5150bc30951f85dfc4eed19c  apps/backend/oas/combined.oas.json

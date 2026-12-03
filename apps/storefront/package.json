@@ -1,0 +1,29 @@
+{
+  "name": "@whatsapp-mall/storefront",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 18000",
+    "build": "next build",
+    "start": "next start -p 18000",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@medusajs/js-sdk": "2.23.0",
+    "@stripe/react-stripe-js": "5.3.0",
+    "@stripe/stripe-js": "8.2.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}

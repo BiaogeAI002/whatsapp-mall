@@ -1,0 +1,41 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "test-waba",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550001111",
+              "phone_number_id": "test-phone"
+            },
+            "messages": [
+              {
+                "from": "15550002222",
+                "from_user_id": "business-scoped-user-t01",
+                "id": "wamid.t01.order.0001",
+                "timestamp": "1796313600",
+                "type": "order",
+                "order": {
+                  "catalog_id": "test-catalog",
+                  "text": "T01 simulated order",
+                  "product_items": [
+                    {
+                      "product_retailer_id": "t01-alpha",
+                      "quantity": 2,
+                      "item_price": 25,
+                      "currency": "EUR"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

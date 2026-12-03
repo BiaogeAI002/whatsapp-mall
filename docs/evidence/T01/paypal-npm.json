@@ -1,0 +1,14 @@
+{
+  "version": "0.2.6",
+  "description": "Alphabite's Medusa Paypal Plugin",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/alphabite-dev/medusa-paypal.git"
+  },
+  "homepage": "https://github.com/alphabite-dev/medusa-paypal#readme",
+  "time.modified": "2026-04-17T07:57:51.692Z",
+  "dist-tags": {
+    "latest": "0.2.6"
+  }
+}

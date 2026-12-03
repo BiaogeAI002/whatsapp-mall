@@ -1,0 +1,2 @@
+invalid_signature_http=401
+{"type":"unauthorized","message":"Invalid X-Hub-Signature-256."}

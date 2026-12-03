@@ -22,6 +22,8 @@
 10. [architecture/component-map.md](architecture/component-map.md) — 组件、功能与边界速览（组件图、复用/自研/不引入边界、部署边界）
 11. [adr/README.md](adr/README.md) — ADR 索引与新增流程
 12. [adr/ADR-001-stack.md](adr/ADR-001-stack.md) — 技术栈与组件选型（Accepted）
+    - [adr/ADR-002-t01-local-validation.md](adr/ADR-002-t01-local-validation.md) — T01 本地实跑结果、证据和阻塞项
+    - [evidence/T01/README.md](evidence/T01/README.md) — 可复现命令与证据索引
 13. [product/data-model.md](product/data-model.md) — 自研表数据模型（order_intent / conversation_cart / outbox 等）
 
 ### 三、工程与质量
@@ -79,6 +81,7 @@
 | architecture/component-map.md | 架构主控Coordinator | 组长 |
 | adr/README.md | 架构主控Coordinator | 组长 |
 | adr/ADR-001-stack.md | 架构主控Coordinator | 组长拍板（Accepted） |
+| adr/ADR-002-t01-local-validation.md | 后端 Worker | QA 复核，组长确认 |
 | engineering/contracts.md | 后端 Worker | QA、前端复核 |
 | engineering/ci-cd.md | QA / Gatekeeper | 部署监控、组长 |
 | engineering/dev-guide.md | 后端 Worker | 前端、QA 复核 |
