@@ -1,6 +1,6 @@
 # 部署与运维
 
-> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
 > 关联：[ADR-001-stack.md](../adr/ADR-001-stack.md)（基础设施选型）、[security-baseline.md](../security/security-baseline.md)
 
 ## 1. 目标拓扑（单租户）
@@ -59,7 +59,7 @@ GitHub Actions：
 ## 6. 运维注意
 
 - 商品图必须公网 HTTPS 可抓取（WhatsApp 拉取媒体）。
-- 托管收银台，卡数据不进系统（见安全基线）。
+- Stripe Payment Element，卡数据只在 Stripe iframe（见安全基线）。
 - 上线前完成 WhatsApp 账号前置（商务验证、号码、模板送审），见 [open-questions.md](../product/open-questions.md) 第 3 项。
 
 ## 7. 状态

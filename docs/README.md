@@ -1,6 +1,6 @@
 # 文档导航
 
-> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
+> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
 
 ## 阅读顺序
 
@@ -44,8 +44,8 @@
 | 区域 | Region | Medusa 区域模型，决定币种、税率、支付与配送可用性 |
 | WABA | WhatsApp Business Account | Meta 商务账号；账号解析与模板都挂在 WABA 下 |
 | BSUID | business-scoped user ID | WhatsApp 用户在该商务账号下的用户 ID，与手机号一起作为顾客身份 |
-| 托管结账 | hosted checkout | 我们的 Next.js 结账页 + PSP 托管收银台，卡数据不经过本系统 |
-| 结账链接 | checkout link | 一次性签名链接，打开托管结账页；有效期 30 分钟，与库存预占一致；全文统一用「结账链接」 |
+| 结账页 | checkout page | 我们的 Next.js 结账页；Stripe 支付用 Payment Element（iframe），卡数据只在 Stripe iframe |
+| 结账链接 | checkout link | 一次性签名链接，打开结账页；有效期 30 分钟，与库存预占一致；全文统一用「结账链接」 |
 | 模板消息 | template message | 经 Meta 预审核的消息模板；24 小时会话窗口外的唯一主动通知方式 |
 | COD | cash on delivery | 货到付款，通过 Medusa manual payment provider 管理 |
 

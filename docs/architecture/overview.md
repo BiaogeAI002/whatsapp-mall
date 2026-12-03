@@ -1,7 +1,7 @@
 # 架构总览
 
-> 状态：讨论稿，未落地 · 版本 v0.5 · 2026-12-03
-> 来源：架构主控Coordinator《WhatsApp 商城 — 流程与架构》（v0.4），本文件修订至 v0.5；术语见 [docs/README.md](../README.md)。
+> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
+> 来源：架构主控Coordinator《WhatsApp 商城 — 流程与架构》（v0.4），本文件修订至 v0.6；术语见 [docs/README.md](../README.md)。
 
 ## 1. 角色
 
@@ -27,9 +27,9 @@ flowchart TD
     H -->|是| E
     H -->|否| I["提交订单意向"]
     I --> J["收到一次性签名结账链接"]
-    J --> K["托管结账页：填地址 + 选配送 + 选支付"]
+    J --> K["结账页：填地址 + 选配送 + 选支付（Stripe Payment Element）"]
     K --> L{"支付方式"}
-    L -->|在线支付| M["Stripe 托管收银台（PayPal 待 T01 核实）"]
+    L -->|在线支付| M["Stripe Payment Element（卡数据只在 Stripe iframe；PayPal 待 T01 核实）"]
     L -->|COD 货到付款| N["下单成功，发货后收款"]
     M --> O{"支付结果"}
     O -->|成功| P["模板消息：订单确认"]
@@ -65,7 +65,7 @@ flowchart TD
     K -->|COD 签收 / 一键确认| P["记录线下收款；妥投 7 天后自动关单（无售后）"]
 ```
 
-## 4. 系统时序（v0.5）
+## 4. 系统时序（v0.6）
 
 ```mermaid
 sequenceDiagram
@@ -89,10 +89,10 @@ sequenceDiagram
     GW->>M: 创建 Medusa Cart + 锁定报价 + 预占库存 30 分钟
     M-->>GW: Cart ID
     GW->>WA: 一次性签名结账链接（模板消息）
-    WA-->>C: 打开托管结账页
+    WA-->>C: 打开结账页
     C->>M: 结账页填地址 / 配送 / 支付
     M->>P: 创建 payment session（Medusa payment provider）
-    P-->>C: 托管收银台
+    P-->>C: Stripe Payment Element（iframe）
     C->>P: 完成支付
     P->>M: 支付 webhook（事件 ID 去重、金额/币种/实例校验）
     M->>M: Cart complete → Order（已支付）
@@ -185,7 +185,7 @@ flowchart LR
 
 ## 7. 关键设计约束（摘要）
 
-- **订单链路**：`order intent → conversation cart → Medusa Cart → 托管结账 → Order`；`product_retailer_id` 走显式映射表。背景：2026-11-15 起 Meta 下线 Business App 订单工具，订单由自有系统承接（政策细节待 T01 核实，见 [open-questions.md](../product/open-questions.md) 第 3 项）。
+- **订单链路**：`order intent → conversation cart → Medusa Cart → 结账页 → Order`；`product_retailer_id` 走显式映射表。背景：2026-11-15 起 Meta 下线 Business App 订单工具，订单由自有系统承接（政策细节待 T01 核实，见 [open-questions.md](../product/open-questions.md) 第 3 项）。
 - **幂等与异步**：Inbox 按 Meta message ID 去重、支付回调按 Stripe event ID 去重；订单转换唯一键 `instance_id + waba_id + message_id`；同一 conversation cart 同时只允许一个活跃 order intent / Medusa Cart（详见 [acceptance.md](../product/acceptance.md) AC-WA-05/07）。
 - **库存与结账链接**：确认结账时预占库存 30 分钟，与结账链接有效期一致；支付成功但预占已释放时自动重新分配，失败则取消并退款（详见 acceptance AC-INV/PAY）。
 

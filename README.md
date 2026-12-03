@@ -1,21 +1,21 @@
 # WhatsApp 商城（whatsapp-mall）
 
-围绕 WhatsApp 的单租户商城系统。目标是用成熟开源组件快速交付「商品上架 → WhatsApp 内选品/购物车 → 托管结账 → 支付 → 发货通知 → 退款/COD」的完整购买链路，架构上预留 silo 多租户演进空间。
+围绕 WhatsApp 的单租户商城系统。目标是用成熟开源组件快速交付「商品上架 → WhatsApp 内选品/购物车 → 结账页 → 支付 → 发货通知 → 退款/COD」的完整购买链路，架构上预留 silo 多租户演进空间。
 
-> 当前状态：M0 方案讨论稿（v0.5，2026-12-03），**方案未落地、代码未开工**。本仓库目前只有骨架与文档。
+> 当前状态：M0 方案讨论稿（v0.6，2026-12-03），**方案未落地、代码未开工**。本仓库目前只有骨架与文档。
 
 ## 技术基线（已拍板）
 
 - 商城内核：Medusa v2（TypeScript）
 - WhatsApp：官方 Cloud API（自研适配器，不用社区 SDK）
-- 结账：Next.js 16.5 + Medusa Starter（仅保留 checkout 路由）+ Stripe 托管收银台；COD 用 Medusa manual payment provider；PayPal 待 T01 核实后再加入
-- 订单链路：`order intent → conversation cart → Medusa Cart → 托管结账 → Order`；库存预占 30 分钟，与结账链接有效期一致
+- 结账：Next.js 16.5 + Medusa Starter（仅保留 checkout 路由）+ Stripe 官方 provider（Payment Element，卡数据只在 Stripe iframe）；COD 用 Medusa manual payment provider；PayPal 待 T01 核实后再加入
+- 订单链路：`order intent → conversation cart → Medusa Cart → 结账页 → Order`；库存预占 30 分钟，与结账链接有效期一致
 
 详见 [docs/adr/ADR-001-stack.md](docs/adr/ADR-001-stack.md)。
 
 ## 当前阶段
 
-- M0 选型与方案（进行中，讨论稿 v0.5）：技术选型已拍板（ADR-001），需求/验收/部署/安全文档待评审
+- M0 选型与方案（进行中，讨论稿 v0.6）：技术选型已拍板（ADR-001），需求/验收/部署/安全文档待评审
 - M1 单租户 MVP（未开工）
 - M2 多租户升级（未开始）
 
