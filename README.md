@@ -41,6 +41,7 @@
 | 文档 | 内容 |
 |---|---|
 | [docs/architecture/overview.md](docs/architecture/overview.md) | 角色、流程、系统时序、订单状态机、多租户演进 |
+| [docs/architecture/component-map.md](docs/architecture/component-map.md) | 组件、功能与边界速览（组件图、复用/自研/不引入边界） |
 | [docs/adr/README.md](docs/adr/README.md) | ADR 索引与新增流程 |
 | [docs/adr/ADR-001-stack.md](docs/adr/ADR-001-stack.md) | 技术栈与组件选型（Accepted） |
 | [docs/product/data-model.md](docs/product/data-model.md) | 自研表数据模型（order_intent / conversation_cart / outbox 等） |

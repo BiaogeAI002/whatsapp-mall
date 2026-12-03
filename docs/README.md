@@ -19,46 +19,47 @@
 ### 二、架构与技术决策
 
 9. [architecture/overview.md](architecture/overview.md) — 角色、顾客/商户流程、系统时序、订单状态机、多租户演进
-10. [adr/README.md](adr/README.md) — ADR 索引与新增流程
-11. [adr/ADR-001-stack.md](adr/ADR-001-stack.md) — 技术栈与组件选型（Accepted）
-12. [product/data-model.md](product/data-model.md) — 自研表数据模型（order_intent / conversation_cart / outbox 等）
+10. [architecture/component-map.md](architecture/component-map.md) — 组件、功能与边界速览（组件图、复用/自研/不引入边界、部署边界）
+11. [adr/README.md](adr/README.md) — ADR 索引与新增流程
+12. [adr/ADR-001-stack.md](adr/ADR-001-stack.md) — 技术栈与组件选型（Accepted）
+13. [product/data-model.md](product/data-model.md) — 自研表数据模型（order_intent / conversation_cart / outbox 等）
 
 ### 三、工程与质量
 
-13. [engineering/contracts.md](engineering/contracts.md) — OpenAPI、事件、错误码与幂等契约
-14. [engineering/ci-cd.md](engineering/ci-cd.md) — 分支策略、CI 工作流、覆盖率与发布门禁
-15. [engineering/dev-guide.md](engineering/dev-guide.md) — 本地开发环境与命令
-16. [product/test-plan.md](product/test-plan.md) — 测试层级、测试替身与必测行为
-17. [product/evidence-index.md](product/evidence-index.md) — AC → 测试证据映射与候选签收
-18. [product/i18n.md](product/i18n.md) — 结账页/模板/商品翻译与 RTL 规范
+14. [engineering/contracts.md](engineering/contracts.md) — OpenAPI、事件、错误码与幂等契约
+15. [engineering/ci-cd.md](engineering/ci-cd.md) — 分支策略、CI 工作流、覆盖率与发布门禁
+16. [engineering/dev-guide.md](engineering/dev-guide.md) — 本地开发环境与命令
+17. [product/test-plan.md](product/test-plan.md) — 测试层级、测试替身与必测行为
+18. [product/evidence-index.md](product/evidence-index.md) — AC → 测试证据映射与候选签收
+19. [product/i18n.md](product/i18n.md) — 结账页/模板/商品翻译与 RTL 规范
 
 ### 四、WhatsApp 运营与商户
 
-19. [product/dialogue-scripts.md](product/dialogue-scripts.md) — 对话状态机、菜单、异常话术
-20. [product/templates.md](product/templates.md) — 5 条 utility 模板与送审
-21. [product/faq.md](product/faq.md) — 顾客/商户 FAQ 与售后政策草案
-22. [product/merchant-sop.md](product/merchant-sop.md) — 商户日常操作手册
-23. [product/merchant-onboarding.md](product/merchant-onboarding.md) — 商户开通流程与脚本清单
+20. [product/dialogue-scripts.md](product/dialogue-scripts.md) — 对话状态机、菜单、异常话术
+21. [product/templates.md](product/templates.md) — 5 条 utility 模板与送审
+22. [product/faq.md](product/faq.md) — 顾客/商户 FAQ 与售后政策草案
+23. [product/merchant-sop.md](product/merchant-sop.md) — 商户日常操作手册
+24. [product/merchant-onboarding.md](product/merchant-onboarding.md) — 商户开通流程与脚本清单
 
 ### 五、部署与运维
 
-24. [operations/deployment.md](operations/deployment.md) — 单租户部署拓扑、备份、流水线、告警
-25. [operations/environment-matrix.md](operations/environment-matrix.md) — local / staging / prod 环境与凭据对照
-26. [operations/go-live-checklist.md](operations/go-live-checklist.md) — 上线检查清单（含阻塞项）
-27. [operations/runbook.md](operations/runbook.md) — 发布、回滚、故障处理与密钥轮换
-28. [operations/observability.md](operations/observability.md) — 日志、指标与告警
-29. [operations/cost-model.md](operations/cost-model.md) — 单均成本模型（待核实估算）
+25. [operations/deployment.md](operations/deployment.md) — 单租户部署拓扑、备份、流水线、告警
+26. [operations/environment-matrix.md](operations/environment-matrix.md) — local / staging / prod 环境与凭据对照
+27. [operations/go-live-checklist.md](operations/go-live-checklist.md) — 上线检查清单（含阻塞项）
+28. [operations/runbook.md](operations/runbook.md) — 发布、回滚、故障处理与密钥轮换
+29. [operations/observability.md](operations/observability.md) — 日志、指标与告警
+30. [operations/cost-model.md](operations/cost-model.md) — 单均成本模型（待核实估算）
 
 ### 六、安全与合规
 
-30. [security/security-baseline.md](security/security-baseline.md) — 安全基线（AC-SEC 展开）
-31. [security/data-retention.md](security/data-retention.md) — PII 分类、保留期、删除/导出
-32. [security/compliance/privacy-policy.md](security/compliance/privacy-policy.md) — 隐私政策模板
-33. [security/compliance/terms-of-service.md](security/compliance/terms-of-service.md) — 服务条款模板
-34. [security/compliance/refund-policy.md](security/compliance/refund-policy.md) — 退款与退货政策模板
-35. [security/compliance/prohibited-goods.md](security/compliance/prohibited-goods.md) — 禁止 / 受限商品清单
-36. [security/compliance/meta-policy-checklist.md](security/compliance/meta-policy-checklist.md) — Meta / WhatsApp 政策合规清单
-37. [security/compliance/dpa.md](security/compliance/dpa.md) — 数据处理协议（DPA）模板
+31. [security/security-baseline.md](security/security-baseline.md) — 安全基线（AC-SEC 展开）
+32. [security/data-retention.md](security/data-retention.md) — PII 分类、保留期、删除/导出
+33. [security/compliance/privacy-policy.md](security/compliance/privacy-policy.md) — 隐私政策模板
+34. [security/compliance/terms-of-service.md](security/compliance/terms-of-service.md) — 服务条款模板
+35. [security/compliance/refund-policy.md](security/compliance/refund-policy.md) — 退款与退货政策模板
+36. [security/compliance/prohibited-goods.md](security/compliance/prohibited-goods.md) — 禁止 / 受限商品清单
+37. [security/compliance/meta-policy-checklist.md](security/compliance/meta-policy-checklist.md) — Meta / WhatsApp 政策合规清单
+38. [security/compliance/dpa.md](security/compliance/dpa.md) — 数据处理协议（DPA）模板
 
 ## 文档权责
 
@@ -75,6 +76,7 @@
 | product/metrics.md | 规格起草 | 架构主控Coordinator |
 | product/data-model.md | 后端 Worker | 架构主控Coordinator |
 | architecture/overview.md | 架构主控Coordinator | 前端、后端代表复核 |
+| architecture/component-map.md | 架构主控Coordinator | 组长 |
 | adr/README.md | 架构主控Coordinator | 组长 |
 | adr/ADR-001-stack.md | 架构主控Coordinator | 组长拍板（Accepted） |
 | engineering/contracts.md | 后端 Worker | QA、前端复核 |
