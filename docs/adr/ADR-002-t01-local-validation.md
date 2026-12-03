@@ -1,6 +1,6 @@
 # ADR-002：T01 本地最小链路验证报告
 
-> 状态：Accepted for T01 evidence · v0.3（PR #14 第二轮 P0 与 QA 证据复验后）· 2026-12-03
+> 状态：Accepted for T01 evidence · v0.4（PR #14 第三轮退款/重试链复核后）· 2026-12-03
 > 范围：本地 Docker Compose、Medusa v2、WhatsApp webhook 契约、OAS、支付链路验证
 > 关联：[ADR-001](ADR-001-stack.md) · [T01 证据](../evidence/T01/README.md)
 
@@ -91,7 +91,7 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 - 状态迁移使用 CAS：`pending → ready`、`pending → failed` 才允许更新；过期不会覆盖为 ready，ready 不会被失败路径回滚
 - Inbox 在 intent 已 ready/completed 后才失败时，只作废未发送的 checkout-link outbox，不删除 Cart/reservation
 
-自动化检查：TypeScript typecheck、Medusa lint、**22 个 Jest 单元测试**，以及 `test:integration:modules` 命令的 **16 个测试（7 个 DB-backed 模块测试 + 9 个重复执行的 domain unit）**、后端生产构建、Next.js 生产构建、OAS diff 和前端 OAS 类型生成均通过。不能把“16”写成“16 个模块集成测试”。
+自动化检查：TypeScript typecheck、Medusa lint、**30 个 Jest 单元测试**，以及 `test:integration:modules` 命令的 **21 个结果（11 个 DB-backed + 9 个重复执行的 domain unit + 1 个 Stripe 精度单测）**、后端生产构建、Next.js 生产构建、OAS diff 和前端 OAS 类型生成均通过。不能把这些总数写成“模块集成测试”。
 
 ## 5. 支付
 
@@ -107,6 +107,11 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 - expiry 与 reconciler 共用 per-intent Redis 分布式锁；expiry 先查询 PaymentIntent。可取消状态先 cancel，再删 Cart/预占；`processing` 时不删资源并下轮重试
 - 如果取消前 PaymentIntent 已成功：Cart 仍可完成则补单（`completed_after_expiry`）；无法完成时调用 Stripe Refund，使用幂等键防止重复退款，并产生 critical alert
 - canceled / failed PaymentIntent 会释放 checkout nonce 和旧 session，允许顾客重新创建 PaymentIntent
+- `claimStripeEvents` 返回真实 `payload`；job 不再依赖测试 mock 注入事件体
+- 旧 PaymentIntent 通过独立映射表继续关联 intent；cancel/fail reset 会删除 Medusa payment session，但保留旧 PI 映射
+- 退款前通过 `order_cart` 确认确实无订单；complete 成功或查询到订单后，bookkeeping 失败只重试，不退款
+- 可重试的履约错误保留事件并退避；只有确认不可履约且无订单才退款
+- mismatch 进入 `manual_review` 终态，expiry 跳过且告警按 intent 去重；processing 超过 30 分钟也进入 manual review
 - checkout 状态在 nonce 消费后仍可读取；已完成订单即使 token 过支付窗口，也用有效签名展示订单号
 - Stripe payment session 端点在无密钥时返回结构化 `503`，错误码为 `stripe_not_configured`。
 - Stripe webhook 审计 subscriber 会在官方 provider 验签后按 Stripe event ID 去重，并写入自有审计表。
@@ -184,6 +189,17 @@ P1 同时处理：terminal intent 不重建 Cart；Region / Shipping / Stock Loc
 | 过期后支付不退款/不补单 | expiry 与 reconciler 共用 per-intent 锁；可取消 PaymentIntent 先取消再清理，processing 时延后；已支付且库存可履约则补单，否则 Stripe 幂等退款并入 critical alert |
 | PaymentIntent 金额/币种/订单关联未校验 | complete 前校验 succeeded、精确金额、币种、PI/session/intent/cart/instance；不一致拒绝并入 dead/告警 |
 | ready/failed/expiry 状态被覆盖 | `markOrderIntentReady`/`markOrderIntentFailed` 均加 CAS；ready 后 Inbox 二次失败只作废未发送链接 outbox，不清理 Cart/reservation |
+
+### 第三轮增量复核
+
+| 问题 | 处理 |
+|---|---|
+| 订单已成功后误退款 | complete 成功即查询 `order_cart`；bookkeeping 失败返回待重试，不再 refund。退款前再次确认无订单 |
+| expired 分支泄漏新建 Cart/预占 | expired catch 调用 owner-fenced `releaseInboxSideEffects`，并作废 checkout-link outbox |
+| old session / old PI 丢失 | 删除旧 Medusa payment session；PI 映射表保留历史；success 再从 PI metadata 的 intent ID 兜底关联 |
+| claimStripeEvents 无 payload | SQL returning 补 `payload`；新增真实 service 返回形状的 job 测试及 mock Stripe late_ok/late_refund/mismatch 场景 |
+
+P1 同时处理：退款幂等键含 PI ID；mismatch 终态与单次告警；processing 最长延后 30 分钟；owner CAS fence cleanup；complete 结果必须是 distinct order ID；expiry 清理前查询 `order_cart`；3-decimal 货币单测；storefront 生产 build env 已在启动文档与 guard 中明确。
 
 ## 9. 后续门禁
 

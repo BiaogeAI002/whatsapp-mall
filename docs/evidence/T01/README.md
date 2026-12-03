@@ -57,9 +57,10 @@ pnpm --filter @whatsapp-mall/storefront build
 - `expiry.log`：注入业务时间后，过期报价被标记并释放库存
 - `invalid-signature.log`：非法 Meta webhook 签名返回 401
 - `t01-up.log`：一键启动、seed publishable key、注入 storefront 并构建
-- `quality.log`：typecheck、lint、22 个单测、integration 命令 16 个结果（7 DB-backed + 9 domain unit）、build、contracts check
-- `integration-modules.log`：claim owner、intent CAS、checkout nonce、Outbox dead letter、Stripe 去重
-- `migration-up-down-up.log`：WhatsApp migration `up → down → up`，并验证 claim_owner 列 3 → 0 → 3
+- `quality.log`：typecheck、lint、30 个单测、integration 命令 21 个结果（11 DB-backed + 9 domain unit + 1 Stripe precision）、build、contracts check
+- `integration-modules.log`：claim owner、intent CAS、PI 映射、真实 claim payload、late_ok/late_refund/mismatch、Outbox dead letter
+- `payment-scenarios.log`：真实 PG/Medusa service 返回形状下，late_ok、late_refund、mismatch 三项 job 场景逐项通过
+- `migration-up-down-up.log`：WhatsApp migration `up → down → up`，并验证 PI 映射表 1 → 0 → 1
 - `docker-build.log`：Node 22.22.0 镜像、后端与结账页生产构建结果
 - `compose-ps.log`：四服务健康状态
 - `compose-base-config.log`：生产基础 Compose 配置，无 `network_mode: host`

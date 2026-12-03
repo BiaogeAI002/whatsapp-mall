@@ -17,159 +17,173 @@
 #5 DONE 0.0s
 
 #6 [internal] load build context
-#6 transferring context: 65.55MB 0.2s done
-#6 DONE 0.2s
+#6 transferring context: 11.56MB 0.1s done
+#6 DONE 0.1s
 
-#7 [ 4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#7 [ 6/10] COPY apps/storefront/package.json apps/storefront/package.json
 #7 CACHED
 
-#8 [ 7/10] RUN pnpm install --frozen-lockfile
+#8 [ 2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
 #8 CACHED
 
-#9 [ 2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
+#9 [ 3/10] WORKDIR /app
 #9 CACHED
 
-#10 [ 9/10] WORKDIR /app/apps/backend
+#10 [ 4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 #10 CACHED
 
-#11 [ 3/10] WORKDIR /app
+#11 [ 5/10] COPY apps/backend/package.json apps/backend/package.json
 #11 CACHED
 
-#12 [ 5/10] COPY apps/backend/package.json apps/backend/package.json
+#12 [ 7/10] RUN pnpm install --frozen-lockfile
 #12 CACHED
 
-#13 [ 6/10] COPY apps/storefront/package.json apps/storefront/package.json
-#13 CACHED
+#13 [ 8/10] COPY apps/backend apps/backend
+#13 DONE 0.2s
 
-#14 [ 8/10] COPY apps/backend apps/backend
-#14 CACHED
+#14 [ 9/10] WORKDIR /app/apps/backend
+#14 DONE 0.0s
 
 #15 [10/10] RUN pnpm build
-#15 CACHED
+#15 0.320
+#15 0.320 > @whatsapp-mall/backend@0.0.1 build /app/apps/backend
+#15 0.320 > medusa build
+#15 0.320
+#15 1.374 [32minfo[39m:    redisUrl not found. A fake redis instance will be used.
+#15 1.379 [32minfo[39m:    Generating types...
+#15 1.383 [32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
+#15 1.383 [32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
+#15 1.888 [32minfo[39m:    Types generated successfully
+#15 1.954 [32minfo[39m:    Linting project...
+#15 2.494 [32minfo[39m:    Starting build...
+#15 2.590 [32minfo[39m:    Compiling backend source...
+#15 2.590 [32minfo[39m:    Removing existing ".medusa/server" folder
+#15 2.596 [32minfo[39m:    Compiling frontend source...
+#15 9.542 [32minfo[39m:    Backend build completed successfully (6.95s)
+#15 10.73 [32minfo[39m:    Frontend build completed successfully (8.13s)
+#15 DONE 10.9s
 
 #16 exporting to image
-#16 exporting layers done
-#16 writing image sha256:700662cc776aa093352590867048bc7ba500de47c29d2d183231c510d072ee3e done
+#16 exporting layers 0.1s done
+#16 writing image sha256:14c553f783123c487eda33173d244228719f17fddd4a79b731d2184f4266d782
+#16 writing image sha256:14c553f783123c487eda33173d244228719f17fddd4a79b731d2184f4266d782 done
 #16 naming to docker.io/library/whatsapp-mall-t01-backend done
-#16 DONE 0.0s
+#16 DONE 0.1s
 
 #17 resolving provenance for metadata file
 #17 DONE 0.0s
  whatsapp-mall-t01-backend  Built
- Container whatsapp-mall-t01-postgres-1  Running
  Container whatsapp-mall-t01-valkey-1  Running
- Container whatsapp-mall-t01-backend-1  Running
+ Container whatsapp-mall-t01-postgres-1  Running
+ Container whatsapp-mall-t01-backend-1  Creating
+ Container whatsapp-mall-t01-backend-1  Created
  Container whatsapp-mall-t01-postgres-1  Waiting
  Container whatsapp-mall-t01-valkey-1  Waiting
  Container whatsapp-mall-t01-postgres-1  Healthy
  Container whatsapp-mall-t01-valkey-1  Healthy
+ Container whatsapp-mall-t01-backend-1  Starting
+ Container whatsapp-mall-t01-backend-1  Started
 #1 [internal] load local bake definitions
 #1 reading from stdin 1.50kB done
 #1 DONE 0.0s
 
-#2 [storefront internal] load build definition from storefront.Dockerfile
-#2 transferring dockerfile: 658B done
+#2 [backend internal] load build definition from backend.Dockerfile
+#2 transferring dockerfile: 736B done
 #2 DONE 0.0s
 
-#3 [backend internal] load build definition from backend.Dockerfile
-#3 transferring dockerfile: 736B done
+#3 [storefront internal] load build definition from storefront.Dockerfile
+#3 transferring dockerfile: 658B done
 #3 DONE 0.0s
 
-#4 [backend internal] load metadata for docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+#4 [storefront internal] load metadata for docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
 #4 DONE 0.0s
 
-#5 [storefront internal] load .dockerignore
+#5 [backend internal] load .dockerignore
 #5 transferring context: 2B done
 #5 DONE 0.0s
 
-#6 [storefront  1/10] FROM docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+#6 [storefront 1/9] FROM docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
 #6 DONE 0.0s
 
 #7 [backend internal] load build context
-#7 transferring context: 134.23kB 0.0s done
-#7 DONE 0.0s
+#7 transferring context: 134.81kB 0.1s done
+#7 DONE 0.1s
 
-#8 [backend  3/10] WORKDIR /app
+#8 [backend  9/10] WORKDIR /app/apps/backend
 #8 CACHED
 
-#9 [backend  5/10] COPY apps/backend/package.json apps/backend/package.json
+#9 [backend  4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 #9 CACHED
 
-#10 [backend  7/10] RUN pnpm install --frozen-lockfile
+#10 [backend  6/10] COPY apps/storefront/package.json apps/storefront/package.json
 #10 CACHED
 
-#11 [backend  4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#11 [backend  8/10] COPY apps/backend apps/backend
 #11 CACHED
 
-#12 [backend  6/10] COPY apps/storefront/package.json apps/storefront/package.json
+#12 [backend  5/10] COPY apps/backend/package.json apps/backend/package.json
 #12 CACHED
 
-#13 [backend  8/10] COPY apps/backend apps/backend
+#13 [backend  7/10] RUN pnpm install --frozen-lockfile
 #13 CACHED
 
-#14 [backend  9/10] WORKDIR /app/apps/backend
+#14 [backend 10/10] RUN pnpm build
 #14 CACHED
 
-#15 [backend  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
-#15 CACHED
+#15 [backend] exporting to image
+#15 exporting layers done
+#15 writing image sha256:14c553f783123c487eda33173d244228719f17fddd4a79b731d2184f4266d782 done
+#15 naming to docker.io/library/whatsapp-mall-t01-backend done
+#15 DONE 0.0s
 
-#16 [backend 10/10] RUN pnpm build
-#16 CACHED
+#16 [storefront internal] load build context
+#16 transferring context: 7.87MB 0.1s done
+#16 DONE 0.1s
 
-#17 [backend] exporting to image
-#17 exporting layers done
-#17 writing image sha256:700662cc776aa093352590867048bc7ba500de47c29d2d183231c510d072ee3e done
-#17 naming to docker.io/library/whatsapp-mall-t01-backend done
+#17 [backend] resolving provenance for metadata file
 #17 DONE 0.0s
 
-#18 [backend] resolving provenance for metadata file
-#18 DONE 0.0s
+#18 [storefront 4/9] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#18 CACHED
 
-#19 [storefront internal] load build context
-#19 transferring context: 48.59MB 0.2s done
-#19 DONE 0.2s
+#19 [storefront 5/9] COPY apps/backend/package.json apps/backend/package.json
+#19 CACHED
 
-#15 [storefront  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
-#15 CACHED
-
-#20 [storefront 6/9] COPY apps/storefront/package.json apps/storefront/package.json
+#20 [storefront 3/9] WORKDIR /app
 #20 CACHED
 
-#21 [storefront 4/9] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#21 [storefront 6/9] COPY apps/storefront/package.json apps/storefront/package.json
 #21 CACHED
 
-#8 [storefront  3/10] WORKDIR /app
-#8 CACHED
-
-#22 [storefront 7/9] RUN pnpm install --frozen-lockfile
+#22 [storefront 2/9] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
 #22 CACHED
 
-#23 [storefront 8/9] COPY apps/storefront apps/storefront
+#23 [storefront 7/9] RUN pnpm install --frozen-lockfile
 #23 CACHED
 
-#24 [storefront 5/9] COPY apps/backend/package.json apps/backend/package.json
-#24 CACHED
+#24 [storefront 8/9] COPY apps/storefront apps/storefront
+#24 DONE 0.1s
 
 #25 [storefront 9/9] WORKDIR /app/apps/storefront
-#25 CACHED
+#25 DONE 0.0s
 
 #26 [storefront] exporting to image
-#26 exporting layers done
-#26 writing image sha256:623cd606d5c00a47233cfdaff88dca3b3d489d58d00ba7cd1d1f5139ece13668 done
+#26 exporting layers 0.1s done
+#26 writing image sha256:7b5f4b60cf357e0b96dfb58f2a96794b6352fd27d6d7167da53484c21760100b done
 #26 naming to docker.io/library/whatsapp-mall-t01-storefront done
-#26 DONE 0.0s
+#26 DONE 0.1s
 
 #27 [storefront] resolving provenance for metadata file
 #27 DONE 0.0s
- whatsapp-mall-t01-storefront  Built
  whatsapp-mall-t01-backend  Built
+ whatsapp-mall-t01-storefront  Built
  Container whatsapp-mall-t01-valkey-1  Running
  Container whatsapp-mall-t01-postgres-1  Running
  Container whatsapp-mall-t01-backend-1  Running
- Container whatsapp-mall-t01-storefront-1  Recreate
- Container whatsapp-mall-t01-storefront-1  Recreated
- Container whatsapp-mall-t01-postgres-1  Waiting
+ Container whatsapp-mall-t01-storefront-1  Creating
+ Container whatsapp-mall-t01-storefront-1  Created
  Container whatsapp-mall-t01-valkey-1  Waiting
+ Container whatsapp-mall-t01-postgres-1  Waiting
  Container whatsapp-mall-t01-valkey-1  Healthy
  Container whatsapp-mall-t01-postgres-1  Healthy
  Container whatsapp-mall-t01-backend-1  Waiting

@@ -1,10 +1,16 @@
 import path from "node:path"
 import { moduleIntegrationTestRunner } from "@medusajs/test-utils"
+import {
+  ContainerRegistrationKeys,
+  Modules,
+} from "@medusajs/framework/utils"
+import reconcileWhatsAppPaymentsJob from "../../../jobs/reconcile-whatsapp-payments"
 import { WHATSAPP_MODULE } from ".."
 import { WhatsAppConversationCart } from "../models/conversation-cart"
 import { WhatsAppInboxEvent } from "../models/inbox-event"
 import { WhatsAppOrderIntent } from "../models/order-intent"
 import { WhatsAppOutboxEvent } from "../models/outbox-event"
+import { WhatsAppPaymentIntentMapping } from "../models/payment-intent-mapping"
 import { WhatsAppProductRetailerMapping } from "../models/product-retailer-mapping"
 import { WhatsAppStripeEvent } from "../models/stripe-event"
 import type WhatsAppModuleService from "../service"
@@ -18,12 +24,14 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
     WhatsAppInboxEvent,
     WhatsAppOrderIntent,
     WhatsAppOutboxEvent,
+    WhatsAppPaymentIntentMapping,
     WhatsAppProductRetailerMapping,
     WhatsAppStripeEvent,
   ],
   resolve: path.resolve(__dirname, ".."),
   pathToMigrations: path.resolve(__dirname, "../migrations"),
   testSuite: ({ service }) => {
+    const originalFetch = global.fetch
     const message = {
       instanceId: "instance-test",
       wabaId: "waba-test",
@@ -51,6 +59,44 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
         expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       })
     }
+
+    function createJobContainer(orderRows: Array<Record<string, unknown>> = []) {
+      const locking = {
+        execute: jest.fn(
+          async (_key: string, job: () => Promise<unknown>) => job()
+        ),
+      }
+      const query = {
+        graph: jest.fn().mockResolvedValue({ data: orderRows }),
+      }
+      const logger = {
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+      }
+      return {
+        container: {
+          resolve: jest.fn((key: string) => {
+            if (key === WHATSAPP_MODULE) return service
+            if (key === Modules.CART) {
+              return { listCarts: jest.fn().mockResolvedValue([]) }
+            }
+            if (key === Modules.LOCKING) return locking
+            if (key === ContainerRegistrationKeys.QUERY) return query
+            if (key === ContainerRegistrationKeys.LOGGER) return logger
+            throw new Error(`Unexpected container key ${key}`)
+          }),
+        },
+        query,
+        logger,
+      }
+    }
+
+    afterEach(() => {
+      global.fetch = originalFetch
+      delete process.env.STRIPE_API_KEY
+      delete process.env.STRIPE_API_BASE_URL
+    })
 
     it("atomically claims an inbox event and reclaims it after a dead lease", async () => {
       const [event] = await service.createInboxEvents([
@@ -197,6 +243,27 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       expect(current.status).toBe("expired")
     })
 
+    it("keeps old PaymentIntent mappings after a canceled session is reset", async () => {
+      const { intent } = await createIntent("wamid.pi-mapping")
+      await service.updateOrderIntents({
+        selector: { id: intent.id },
+        data: { status: "ready", cart_id: "cart-pi" },
+      })
+      await service.recordPaymentSession({
+        intentId: intent.id,
+        paymentSessionId: "payses-old",
+        stripePaymentIntentId: "pi-old",
+      })
+      await service.resetPaymentSessionForRetry({
+        intentId: intent.id,
+        paymentIntentId: "pi-old",
+      })
+
+      expect((await service.findIntentByPaymentIntent("pi-old"))?.id).toBe(
+        intent.id
+      )
+    })
+
     it("claims outbox work once and moves exhausted retries to dead", async () => {
       await service.enqueueOutbox({
         eventKey: "outbox.claim",
@@ -283,6 +350,209 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
           ownerToken: "stale-owner",
         })
       ).toHaveLength(0)
+      expect(claimed[0].payload).toEqual(input.payload)
+    })
+
+    it("runs the job from the real claimed payload for a late completed order", async () => {
+      const { intent } = await createIntent("wamid.job-late-ok")
+      await service.updateOrderIntents({
+        selector: { id: intent.id },
+        data: {
+          status: "ready",
+          cart_id: "cart-late-ok",
+          recalculated_total: 60,
+        },
+      })
+      await service.recordPaymentSession({
+        intentId: intent.id,
+        paymentSessionId: "payses-late-ok",
+        stripePaymentIntentId: "pi-late-ok",
+      })
+      const payload = stripeSuccessPayload(intent.id, "cart-late-ok", "pi-late-ok")
+      await service.recordStripeEvent({
+        eventId: "evt-job-late-ok",
+        eventType: "payment_intent.succeeded",
+        intentId: intent.id,
+        payload,
+      })
+      process.env.STRIPE_API_KEY = "sk_test_mock"
+      global.fetch = jest.fn().mockResolvedValue(
+        stripeResponse({
+          id: "pi-late-ok",
+          status: "succeeded",
+          amount: 6000,
+          amount_received: 6000,
+          currency: "eur",
+          metadata: paymentMetadata(intent.id, "cart-late-ok", "payses-late-ok"),
+        })
+      )
+      const { container } = createJobContainer([
+        { cart_id: "cart-late-ok", order_id: "order-late-ok" },
+      ])
+
+      await reconcileWhatsAppPaymentsJob(container as never)
+
+      const [current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("completed")
+      expect(current.completed_order_id).toBe("order-late-ok")
+    })
+
+    it("refunds only after the job confirms no order exists", async () => {
+      const { intent } = await createIntent("wamid.job-refund")
+      await service.updateOrderIntents({
+        selector: { id: intent.id },
+        data: {
+          status: "ready",
+          cart_id: "cart-refund",
+          recalculated_total: 60,
+        },
+      })
+      await service.recordPaymentSession({
+        intentId: intent.id,
+        paymentSessionId: "payses-refund",
+        stripePaymentIntentId: "pi-refund",
+      })
+      const payload = stripeSuccessPayload(intent.id, "cart-refund", "pi-refund")
+      await service.recordStripeEvent({
+        eventId: "evt-job-refund",
+        eventType: "payment_intent.succeeded",
+        intentId: intent.id,
+        payload,
+      })
+      process.env.STRIPE_API_KEY = "sk_test_mock"
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce(
+          stripeResponse({
+            id: "pi-refund",
+            status: "succeeded",
+            amount: 6000,
+            amount_received: 6000,
+            currency: "eur",
+            metadata: paymentMetadata(
+              intent.id,
+              "cart-refund",
+              "payses-refund"
+            ),
+          })
+        )
+        .mockResolvedValueOnce(
+          stripeResponse({
+            id: "re-refund",
+            status: "succeeded",
+            amount: 6000,
+            currency: "eur",
+          })
+        )
+      const { container } = createJobContainer([])
+
+      await reconcileWhatsAppPaymentsJob(container as never)
+
+      const [current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("expired")
+      expect(current.payment_intent_status).toBe("refunded")
+      expect(current.refund_id).toBe("re-refund")
+      const [alert] = await service.listOutboxEvents({
+        topic: "ops.payment_alert",
+      })
+      expect(alert.event_key).toBe("payment-alert:refunded:re-refund")
+    })
+
+    it("moves a mismatched real PaymentIntent to manual review without refund", async () => {
+      const { intent } = await createIntent("wamid.job-mismatch")
+      await service.updateOrderIntents({
+        selector: { id: intent.id },
+        data: {
+          status: "ready",
+          cart_id: "cart-mismatch",
+          recalculated_total: 60,
+        },
+      })
+      await service.recordPaymentSession({
+        intentId: intent.id,
+        paymentSessionId: "payses-mismatch",
+        stripePaymentIntentId: "pi-mismatch",
+      })
+      const payload = stripeSuccessPayload(
+        intent.id,
+        "cart-mismatch",
+        "pi-mismatch"
+      )
+      await service.recordStripeEvent({
+        eventId: "evt-job-mismatch",
+        eventType: "payment_intent.succeeded",
+        intentId: intent.id,
+        payload,
+      })
+      process.env.STRIPE_API_KEY = "sk_test_mock"
+      global.fetch = jest.fn().mockResolvedValue(
+        stripeResponse({
+          id: "pi-mismatch",
+          status: "succeeded",
+          amount: 9999,
+          amount_received: 9999,
+          currency: "eur",
+          metadata: paymentMetadata(
+            intent.id,
+            "cart-mismatch",
+            "payses-mismatch"
+          ),
+        })
+      )
+      const { container } = createJobContainer([])
+
+      await reconcileWhatsAppPaymentsJob(container as never)
+
+      const [current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("manual_review")
+      expect(current.payment_intent_status).toBe("mismatch")
+      const [event] = await service.listStripeEvents({
+        stripe_event_id: "evt-job-mismatch",
+      })
+      expect(event.status).toBe("dead")
+      expect(global.fetch).toHaveBeenCalledTimes(1)
     })
   },
 })
+
+function paymentMetadata(
+  intentId: string,
+  cartId: string,
+  paymentSessionId: string
+) {
+  return {
+    session_id: paymentSessionId,
+    whatsapp_order_intent_id: intentId,
+    whatsapp_cart_id: cartId,
+    whatsapp_instance_id: "instance-test",
+  }
+}
+
+function stripeSuccessPayload(
+  intentId: string,
+  cartId: string,
+  paymentIntentId: string
+) {
+  return {
+    id: `evt-${paymentIntentId}`,
+    type: "payment_intent.succeeded",
+    data: {
+      object: {
+        id: paymentIntentId,
+        metadata: paymentMetadata(
+          intentId,
+          cartId,
+          `payses-${cartId.replace("cart-", "")}`
+        ),
+      },
+    },
+  }
+}
+
+function stripeResponse(body: Record<string, unknown>) {
+  return {
+    ok: true,
+    status: 200,
+    json: jest.fn().mockResolvedValue(body),
+  }
+}

@@ -115,12 +115,18 @@ export async function reconcileSuccessfulPayment(
   container: MedusaContainer,
   intent: ReconcileIntent
 ): Promise<{
-  action: "completed_late" | "completed" | "refunded"
+  action:
+    | "completed_late"
+    | "completed"
+    | "refunded"
+    | "bookkeeping_pending"
   orderId?: string
   refundId?: string
+  error?: string
 }> {
   const whatsapp = container.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
   const carts = container.resolve<ICartModuleService>(Modules.CART)
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   if (!intent.stripe_payment_intent_id) {
     throw new MedusaError(
@@ -140,39 +146,70 @@ export async function reconcileSuccessfulPayment(
     currency: paymentIntent.currency,
   })
 
+  const existingOrder = await findOrderForCart(query, intent.cart_id)
+  if (existingOrder) {
+    return recordCompletedOrder(
+      whatsapp,
+      intent,
+      existingOrder.id
+    )
+  }
+
   const existingCarts = intent.cart_id
     ? await carts.listCarts({ id: intent.cart_id }, { take: 1 })
     : []
   if (existingCarts.length) {
+    const cartId = intent.cart_id!
     try {
       const { result } = await completeCartWorkflow(container).run({
-        input: { id: intent.cart_id! },
+        input: { id: cartId },
       })
-      const late = intent.status !== "ready"
-      await whatsapp.markOrderIntentCompleted({
-        intentId: intent.id,
-        orderId: result.id,
-        latePaymentAction: late ? "completed_after_expiry" : undefined,
-      })
-      return {
-        action: late ? "completed_late" : "completed",
-        orderId: result.id,
+      const resultOrderId = getCompletedOrderId(result, cartId)
+      const order = await findOrderForCart(
+        query,
+        cartId,
+        resultOrderId
+      )
+      if (!order) {
+        throw new MedusaError(
+          MedusaError.Types.UNEXPECTED_STATE,
+          `completeCartWorkflow returned ${resultOrderId} but no matching order was found; retrying without refund.`
+        )
       }
+      return recordCompletedOrder(whatsapp, intent, order.id)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await whatsapp.recordPaymentIntentState({
-        intentId: intent.id,
-        status: "succeeded",
-        amount: paymentIntent.amount,
-        currency: paymentIntent.currency,
-        error: `Cart completion failed before refund: ${message}`,
-      })
-      logger.error(
-        `Paid WhatsApp intent ${intent.id} could not be fulfilled; automatic refund follows: ${message}`
-      )
+      const orderAfterFailure = await findOrderForCart(query, intent.cart_id)
+      if (orderAfterFailure) {
+        return recordCompletedOrder(
+          whatsapp,
+          intent,
+          orderAfterFailure.id
+        )
+      }
+      if (!isTerminalUnfulfillableError(message)) {
+        await whatsapp.recordPaymentIntentState({
+          intentId: intent.id,
+          status: "succeeded",
+          amount: paymentIntent.amount,
+          currency: paymentIntent.currency,
+          error: `Retryable Cart completion failure: ${message}`,
+        })
+        throw new MedusaError(
+          MedusaError.Types.UNEXPECTED_STATE,
+          `Cart completion is retryable; no refund was issued: ${message}`
+        )
+      }
     }
   }
 
+  const finalOrder = await findOrderForCart(query, intent.cart_id)
+  if (finalOrder) {
+    return recordCompletedOrder(whatsapp, intent, finalOrder.id)
+  }
+  logger.error(
+    `Confirmed no order for paid WhatsApp intent ${intent.id}; automatic refund follows.`
+  )
   const refund = await refundStripePaymentIntent({
     paymentIntentId: paymentIntent.id,
     amount: paymentIntent.amount_received ?? paymentIntent.amount,
@@ -211,4 +248,86 @@ export async function reconcileSuccessfulPayment(
     `Refunded Stripe PaymentIntent ${paymentIntent.id} for unfulfillable WhatsApp intent ${intent.id}: ${refund.id}.`
   )
   return { action: "refunded", refundId: refund.id }
+}
+
+async function recordCompletedOrder(
+  whatsapp: WhatsAppModuleService,
+  intent: ReconcileIntent,
+  orderId: string
+) {
+  const late = intent.status !== "ready"
+  try {
+    await whatsapp.markOrderIntentCompleted({
+      intentId: intent.id,
+      orderId,
+      latePaymentAction: late ? "completed_after_expiry" : undefined,
+    })
+    return {
+      action: late ? ("completed_late" as const) : ("completed" as const),
+      orderId,
+    }
+  } catch (error) {
+    return {
+      action: "bookkeeping_pending" as const,
+      orderId,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
+async function findOrderForCart(
+  query: {
+    graph: (input: {
+      entity: string
+      fields: string[]
+      filters: Record<string, unknown>
+    }) => Promise<{ data: Array<{ id: string; cart?: { id?: string } }> }>
+  },
+  cartId: string | null,
+  orderId?: string
+) {
+  if (!cartId) {
+    return undefined
+  }
+  if (!orderId) {
+    const { data: links } = await query.graph({
+      entity: "order_cart",
+      fields: ["cart_id", "order_id"],
+      filters: { cart_id: cartId },
+    } as never) as unknown as {
+      data: Array<{ cart_id: string; order_id: string }>
+    }
+    const link = links[0]
+    return link
+      ? { id: link.order_id, cart: { id: link.cart_id } }
+      : undefined
+  }
+  const { data: orders } = await query.graph({
+    entity: "order",
+    fields: ["id", "cart.id"],
+    filters: { id: orderId },
+  })
+  return orders.find(
+    (order) => orderId || order.cart?.id === cartId
+  )
+}
+
+function getCompletedOrderId(
+  result: { id?: string; order?: { id?: string } },
+  cartId: string
+): string {
+  const orderId = result.order?.id ?? result.id
+  if (!orderId || orderId === cartId) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      "completeCartWorkflow did not return a distinct order ID."
+    )
+  }
+  return orderId
+}
+
+function isTerminalUnfulfillableError(message: string): boolean {
+  return /insufficient|inventory|stock|variant|line item|shipping method|not found|unfulfillable/i.test(
+    message
+  )
 }

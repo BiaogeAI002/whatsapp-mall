@@ -1,20 +1,20 @@
 backend_health=200
 admin_http=200
 storefront_http=200
-first_webhook={"received":true,"events":[{"event_id":"01M8XTET41P621YDXZB719PFAG","duplicate":false}]}
+first_webhook={"received":true,"events":[{"event_id":"01M8XVHCWYR6Q1502H7BW5A13Q","duplicate":false}]}
 intent_status=ready
-duplicate_webhook={"received":true,"events":[{"event_id":"01M8XTET41P621YDXZB719PFAG","duplicate":true}]}
+duplicate_webhook={"received":true,"events":[{"event_id":"01M8XVHCWYR6Q1502H7BW5A13Q","duplicate":true}]}
 inbox=1
 intents=1
 active_reservations=1
-checkout={"checkout":{"intent_id":"01M8XTET6PVK51T460WKX4BJ5E","cart_id":"cart_01M8XTET998V02QS829235EFMH","status":"ready","order_id":null,"currency_code":"eur","total":60,"expires_at":"2026-12-03T11:55:56.806Z","items":[{"id":"cali_01M8XTET9ATVQ19BZKW8Y8775D","title":"T01 Verification Product","quantity":2,"unit_price":25}]}}
-stripe_payment_session_http=503 body={"code":"stripe_not_configured","message_key":"payment.stripe_not_configured","retryable":false,"correlation_id":"79c8eed7-889b-4930-abec-b94f2c6a31d9"}
-manual_fallback_order={"type":"order","order_id":"order_01M8XTEVQRMY90TJJ63F49VBJF","total":60,"currency":"eur","status":"pending"}
+checkout={"checkout":{"intent_id":"01M8XVHDCDF46T33SFYVH1FMCJ","cart_id":"cart_01M8XVHDVTPDA8J4P9R46YDXR3","status":"ready","order_id":null,"currency_code":"eur","total":60,"expires_at":"2026-12-03T12:14:50.085Z","items":[{"id":"cali_01M8XVHDVVJD7MST1KB3J40F67","title":"T01 Verification Product","quantity":2,"unit_price":25}]}}
+stripe_payment_session_http=503 body={"code":"stripe_not_configured","message_key":"payment.stripe_not_configured","retryable":false,"correlation_id":"85d51144-577c-4664-98fe-264fd83a2ec2"}
+manual_fallback_order={"type":"order","order_id":"order_01M8XVHFFV075P2YX2SPS8BE8J","total":60,"currency":"eur","status":"pending"}
 order_confirmation_outbox=sent
 intent_after_order=completed
 active_reservations_after_order=0
 NAME                             IMAGE                          COMMAND                  SERVICE      CREATED          STATUS                    PORTS
-whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      31 seconds ago   Up 30 seconds (healthy)
-whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     5 minutes ago    Up 5 minutes (healthy)    127.0.0.1:55432->5432/tcp
-whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   9 seconds ago    Up 7 seconds (healthy)
-whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       5 minutes ago    Up 5 minutes (healthy)    127.0.0.1:56379->6379/tcp
+whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      32 seconds ago   Up 30 seconds (healthy)
+whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     3 minutes ago    Up 3 minutes (healthy)    127.0.0.1:55432->5432/tcp
+whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   15 seconds ago   Up 13 seconds (healthy)
+whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       3 minutes ago    Up 3 minutes (healthy)    127.0.0.1:56379->6379/tcp

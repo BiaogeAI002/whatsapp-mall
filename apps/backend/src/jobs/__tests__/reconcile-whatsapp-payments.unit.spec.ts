@@ -1,6 +1,10 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { deletePaymentSessionsWorkflow } from "@medusajs/medusa/core-flows"
 import reconcileWhatsAppPaymentsJob from "../reconcile-whatsapp-payments"
 
+jest.mock("@medusajs/medusa/core-flows", () => ({
+  deletePaymentSessionsWorkflow: jest.fn(),
+}))
 jest.mock("../../workflows/reconcile-whatsapp-payment", () => ({
   withWhatsAppPaymentLock: jest.fn(
     async (_container, _intentId, job: () => Promise<unknown>) => job()
@@ -13,6 +17,7 @@ import {
 } from "../../workflows/reconcile-whatsapp-payment"
 
 const mockedReconcilePayment = jest.mocked(reconcileSuccessfulPayment)
+const mockedDeletePaymentSessions = jest.mocked(deletePaymentSessionsWorkflow)
 
 describe("Stripe payment reconciliation", () => {
   const whatsapp = {
@@ -21,6 +26,7 @@ describe("Stripe payment reconciliation", () => {
     findIntentByPaymentIntent: jest.fn(),
     linkStripeEventIntent: jest.fn(),
     markOrderIntentCompleted: jest.fn(),
+    resetPaymentSessionForRetry: jest.fn(),
     markStripeEventProcessed: jest.fn(),
     markStripeEventRetry: jest.fn(),
   }
@@ -65,6 +71,9 @@ describe("Stripe payment reconciliation", () => {
       action: "completed",
       orderId: "order-1",
     })
+    mockedDeletePaymentSessions.mockReturnValue({
+      run: jest.fn().mockResolvedValue({ result: [] }),
+    } as never)
   })
 
   it("completes the Cart from the provider event when the browser closes", async () => {
@@ -85,5 +94,64 @@ describe("Stripe payment reconciliation", () => {
         ownerToken: "stripe-owner",
       }
     )
+  })
+
+  it("deletes the stale Medusa session and resolves old PIs by metadata", async () => {
+    whatsapp.claimStripeEvents.mockResolvedValue([
+      {
+        id: "stripe-canceled-row",
+        stripe_event_id: "evt_canceled",
+        event_type: "payment_intent.canceled",
+        intent_id: null,
+        attempts: 1,
+        claim_owner: "stripe-owner",
+        payload: {
+          data: {
+            object: {
+              id: "pi_old",
+              metadata: { whatsapp_order_intent_id: "intent-1" },
+            },
+          },
+        },
+      },
+    ])
+    whatsapp.findIntentByPaymentIntent.mockResolvedValue(undefined)
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "ready",
+        cart_id: "cart-1",
+        payment_session_id: "payses-old",
+      },
+    ])
+
+    await reconcileWhatsAppPaymentsJob(container as never)
+
+    expect(mockedDeletePaymentSessions).toHaveBeenCalledWith(container)
+    expect(whatsapp.resetPaymentSessionForRetry).toHaveBeenCalledWith({
+      intentId: "intent-1",
+      paymentIntentId: "pi_old",
+    })
+    expect(whatsapp.markStripeEventProcessed).toHaveBeenCalledWith({
+      eventId: "stripe-canceled-row",
+      ownerToken: "stripe-owner",
+    })
+  })
+
+  it("retries bookkeeping when an order exists instead of treating it as failure", async () => {
+    mockedReconcilePayment.mockResolvedValue({
+      action: "bookkeeping_pending",
+      orderId: "order-1",
+      error: "intent write timeout",
+    })
+
+    await reconcileWhatsAppPaymentsJob(container as never)
+
+    expect(whatsapp.markStripeEventRetry).toHaveBeenCalledWith({
+      eventId: "stripe-event-row",
+      ownerToken: "stripe-owner",
+      error: "intent write timeout",
+    })
+    expect(whatsapp.markStripeEventProcessed).not.toHaveBeenCalled()
   })
 })

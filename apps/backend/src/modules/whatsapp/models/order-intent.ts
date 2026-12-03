@@ -32,7 +32,14 @@ export const WhatsAppOrderIntent = model
     completed_order_id: model.text().nullable(),
     expires_at: model.dateTime(),
     status: model
-      .enum(["pending", "ready", "failed", "expired", "completed"])
+      .enum([
+        "pending",
+        "ready",
+        "failed",
+        "expired",
+        "completed",
+        "manual_review",
+      ])
       .default("pending"),
     failure_code: model.text().nullable(),
     failure_message: model.text().nullable(),

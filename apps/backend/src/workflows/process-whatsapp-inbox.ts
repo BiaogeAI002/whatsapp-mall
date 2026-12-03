@@ -366,6 +366,14 @@ export async function processInboxEvent(
       { take: 1 }
     )
     if (
+      !(await whatsapp.ownsInboxLease({
+        eventId: event.id,
+        ownerToken: inboxOwner,
+      }))
+    ) {
+      return { status: "claimed_elsewhere" as const }
+    }
+    if (
       latestIntent?.status === "ready" ||
       latestIntent?.status === "completed"
     ) {
@@ -392,11 +400,22 @@ export async function processInboxEvent(
       }
     }
     if (latestIntent?.status === "expired") {
+      const cleanupErrors = await releaseInboxSideEffects(
+        container,
+        createdCartId,
+        createdReservationIds
+      )
+      await whatsapp.cancelPendingOutbox({
+        eventKey: `checkout-link:${intent.id}`,
+        reason: `Intent expired while Inbox processing: ${messageText}`,
+      })
       await whatsapp.markInboxProcessed({
         eventId: event.id,
         ownerToken: inboxOwner,
         status: "ignored",
-        error: messageText,
+        error: cleanupErrors.length
+          ? `${messageText}; cleanup: ${cleanupErrors.join("; ")}`
+          : messageText,
       })
       return {
         status: "terminal" as const,

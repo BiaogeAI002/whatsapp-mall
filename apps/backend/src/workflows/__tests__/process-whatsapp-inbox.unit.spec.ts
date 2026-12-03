@@ -37,6 +37,7 @@ describe("processInboxEvent cleanup", () => {
     listInboxEvents: jest.fn(),
     listOrderIntents: jest.fn(),
     claimInboxEvent: jest.fn(),
+    ownsInboxLease: jest.fn(),
     createOrderIntent: jest.fn(),
     getRetailerMapping: jest.fn(),
     recordOrderIntentProgress: jest.fn(),
@@ -77,6 +78,7 @@ describe("processInboxEvent cleanup", () => {
       },
     ])
     whatsapp.claimInboxEvent.mockResolvedValue("inbox-owner")
+    whatsapp.ownsInboxLease.mockResolvedValue(true)
     whatsapp.listOrderIntents.mockResolvedValue([
       {
         id: "intent-1",
@@ -227,6 +229,37 @@ describe("processInboxEvent cleanup", () => {
       eventId: "inbox-1",
       ownerToken: "inbox-owner",
       status: "processed",
+      error: "simulated ready transition failure",
+    })
+  })
+
+  it("releases resources created after expiry won the intent CAS", async () => {
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "expired",
+        cart_id: null,
+        reservation_ids: [],
+      },
+    ])
+
+    await expect(
+      processInboxEvent(container as never, "inbox-1")
+    ).resolves.toEqual({
+      status: "terminal",
+      intentId: "intent-1",
+    })
+    expect(mockedDeleteReservationsWorkflow).toHaveBeenCalledTimes(1)
+    expect(cartService.deleteCarts).toHaveBeenCalledWith(["cart-1"])
+    expect(whatsapp.cancelPendingOutbox).toHaveBeenCalledWith({
+      eventKey: "checkout-link:intent-1",
+      reason:
+        "Intent expired while Inbox processing: simulated ready transition failure",
+    })
+    expect(whatsapp.markInboxProcessed).toHaveBeenCalledWith({
+      eventId: "inbox-1",
+      ownerToken: "inbox-owner",
+      status: "ignored",
       error: "simulated ready transition failure",
     })
   })

@@ -12,6 +12,7 @@ import { WhatsAppConversationCart } from "./models/conversation-cart"
 import { WhatsAppInboxEvent } from "./models/inbox-event"
 import { WhatsAppOrderIntent } from "./models/order-intent"
 import { WhatsAppOutboxEvent } from "./models/outbox-event"
+import { WhatsAppPaymentIntentMapping } from "./models/payment-intent-mapping"
 import { WhatsAppProductRetailerMapping } from "./models/product-retailer-mapping"
 import { WhatsAppStripeEvent } from "./models/stripe-event"
 import { makeIntentKey, type MetaOrderMessage } from "./domain"
@@ -52,6 +53,7 @@ class WhatsAppModuleService extends MedusaService({
   ConversationCart: WhatsAppConversationCart,
   ProductRetailerMapping: WhatsAppProductRetailerMapping,
   OutboxEvent: WhatsAppOutboxEvent,
+  PaymentIntentMapping: WhatsAppPaymentIntentMapping,
   StripeEvent: WhatsAppStripeEvent,
 }) {
   @InjectManager()
@@ -306,7 +308,7 @@ class WhatsAppModuleService extends MedusaService({
     )
   }
 
-  @InjectManager()
+  @InjectTransactionManager()
   async recordPaymentSession(
     input: {
       intentId: string
@@ -315,7 +317,7 @@ class WhatsAppModuleService extends MedusaService({
     },
     @MedusaContext() sharedContext?: DbContext
   ) {
-    return this.updateOrderIntents(
+    const updated = await this.updateOrderIntents(
       {
         selector: { id: input.intentId, status: "ready" },
         data: {
@@ -327,6 +329,16 @@ class WhatsAppModuleService extends MedusaService({
       },
       sharedContext
     )
+    if (updated.length && input.stripePaymentIntentId) {
+      await this.createPaymentIntentMappingIfMissing(
+        {
+          paymentIntentId: input.stripePaymentIntentId,
+          intentId: input.intentId,
+        },
+        sharedContext
+      )
+    }
+    return updated
   }
 
   @InjectManager()
@@ -362,12 +374,67 @@ class WhatsAppModuleService extends MedusaService({
     paymentIntentId: string,
     @MedusaContext() sharedContext?: DbContext
   ) {
-    const [intent] = await this.listOrderIntents(
+    const [current] = await this.listOrderIntents(
       { stripe_payment_intent_id: paymentIntentId },
       { take: 1 },
       sharedContext
     )
-    return intent
+    if (current) {
+      return current
+    }
+    const [mapping] = await this.listPaymentIntentMappings(
+      { payment_intent_id: paymentIntentId },
+      { take: 1 },
+      sharedContext
+    )
+    if (!mapping) {
+      return undefined
+    }
+    const [mapped] = await this.listOrderIntents(
+      { id: mapping.intent_id },
+      { take: 1 },
+      sharedContext
+    )
+    return mapped
+  }
+
+  @InjectManager()
+  async createPaymentIntentMappingIfMissing(
+    input: { paymentIntentId: string; intentId: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    const [existing] = await this.listPaymentIntentMappings(
+      { payment_intent_id: input.paymentIntentId },
+      { take: 1 },
+      sharedContext
+    )
+    if (existing) {
+      return existing
+    }
+    try {
+      const [mapping] = await this.createPaymentIntentMappings(
+        [
+          {
+            payment_intent_id: input.paymentIntentId,
+            intent_id: input.intentId,
+          },
+        ],
+        sharedContext
+      )
+      return mapping
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error
+      }
+      const [mapping] = await this.listPaymentIntentMappings(
+        { payment_intent_id: input.paymentIntentId },
+        { take: 1 }
+      )
+      if (!mapping) {
+        throw error
+      }
+      return mapping
+    }
   }
 
   @InjectManager()
@@ -459,8 +526,31 @@ class WhatsAppModuleService extends MedusaService({
           status: ["pending", "ready", "failed", "expired", "completed"],
         },
         data: {
+          status: "manual_review",
           payment_intent_status: "mismatch",
           failure_code: "payment_mismatch",
+          failure_message: input.message,
+          payment_last_error: input.message,
+        },
+      },
+      sharedContext
+    )
+  }
+
+  @InjectManager()
+  async markOrderIntentManualReview(
+    input: { intentId: string; code: string; message: string },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    return this.updateOrderIntents(
+      {
+        selector: {
+          id: input.intentId,
+          status: ["pending", "ready", "failed", "expired"],
+        },
+        data: {
+          status: "manual_review",
+          failure_code: input.code,
           failure_message: input.message,
           payment_last_error: input.message,
         },
@@ -608,6 +698,27 @@ class WhatsAppModuleService extends MedusaService({
     )
 
     return claimed.length > 0 ? ownerToken : null
+  }
+
+  @InjectManager()
+  async ownsInboxLease(
+    input: { eventId: string; ownerToken: string; now?: Date },
+    @MedusaContext() sharedContext?: DbContext
+  ) {
+    if (!sharedContext?.manager) {
+      return false
+    }
+    const rows = await sharedContext.manager.execute(
+      `select "id"
+       from "whatsapp_inbox_event"
+       where "id" = ?
+         and "processing_status" = 'processing'
+         and "claim_owner" = ?
+         and "lease_until" > ?
+         and "deleted_at" is null`,
+      [input.eventId, input.ownerToken, input.now ?? new Date()]
+    )
+    return rows.length > 0
   }
 
   @InjectManager()
@@ -1032,7 +1143,8 @@ class WhatsAppModuleService extends MedusaService({
        from candidates
        where event."id" = candidates."id"
        returning event."id", event."stripe_event_id", event."event_type",
-                 event."intent_id", event."attempts", event."claim_owner"`,
+                 event."intent_id", event."attempts", event."claim_owner",
+                 event."payload"`,
       [
         now,
         now,

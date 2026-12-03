@@ -1,0 +1,21 @@
+(node:391183) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS src/modules/whatsapp/__tests__/service.integration.spec.ts
+    ✓ atomically claims an inbox event and reclaims it after a dead lease (355 ms)
+    ✓ moves an inbox event to dead after its final abandoned lease (167 ms)
+    ✓ deduplicates order intents under concurrent delivery (182 ms)
+    ✓ consumes a checkout nonce once and releases failed provider claims (165 ms)
+    ✓ guards ready and failed intent transitions with compare-and-set (174 ms)
+    ✓ keeps old PaymentIntent mappings after a canceled session is reset (204 ms)
+    ✓ claims outbox work once and moves exhausted retries to dead (176 ms)
+    ✓ deduplicates Stripe events and claims each event once (183 ms)
+    ✓ runs the job from the real claimed payload for a late completed order (181 ms)
+    ✓ refunds only after the job confirms no order exists (203 ms)
+    ✓ moves a mismatched real PaymentIntent to manual review without refund (192 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       11 passed, 11 total
+Snapshots:   0 total
+Time:        4.388 s, estimated 5 s
+Ran all test suites matching /src\/modules\/whatsapp\/__tests__\/service.integration.spec.ts/i.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

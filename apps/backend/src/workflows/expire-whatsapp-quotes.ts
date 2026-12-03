@@ -19,6 +19,8 @@ import {
   type ReconcileIntent,
 } from "./reconcile-whatsapp-payment"
 
+const PROCESSING_GRACE_MS = 30 * 60 * 1000
+
 /**
  * Releases checkout reservations whose 30-minute quote window elapsed. The
  * timestamp is a parameter so tests can advance business time without waiting.
@@ -29,6 +31,7 @@ export async function expirePendingWhatsAppQuotes(
 ) {
   const whatsapp = container.resolve<WhatsAppModuleService>(WHATSAPP_MODULE)
   const carts = container.resolve<ICartModuleService>(Modules.CART)
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const expiredIntents = await whatsapp.listOrderIntents(
     {
@@ -104,9 +107,33 @@ export async function expirePendingWhatsAppQuotes(
               currency: paymentIntent.currency,
               expiryBlockedReason: "stripe_processing",
             })
-            logger.warn(
-              `Deferred expiry for intent ${current.id}: Stripe PaymentIntent is still processing.`
-            )
+            if (
+              now.getTime() >
+              current.expires_at.getTime() + PROCESSING_GRACE_MS
+            ) {
+              const message =
+                "Stripe PaymentIntent remained processing beyond the 30-minute grace period."
+              await whatsapp.markOrderIntentManualReview({
+                intentId: current.id,
+                code: "payment_processing_timeout",
+                message,
+              })
+              await whatsapp.enqueueOutbox({
+                eventKey: `payment-alert:processing-timeout:${current.id}`,
+                topic: "ops.payment_alert",
+                payload: {
+                  severity: "critical",
+                  action: "payment_processing_timeout",
+                  order_intent_id: current.id,
+                  payment_intent_id: paymentIntent.id,
+                },
+              })
+              logger.error(`Moved intent ${current.id} to manual review after Stripe processing timeout.`)
+            } else {
+              logger.warn(
+                `Deferred expiry for intent ${current.id}: Stripe PaymentIntent is still processing.`
+              )
+            }
             return
           } else if (paymentIntent.status !== "canceled") {
             const canceled = await cancelStripePaymentIntent(paymentIntent.id)
@@ -150,6 +177,27 @@ export async function expirePendingWhatsAppQuotes(
   async function cleanupIntentResources(
     current: Awaited<ReturnType<WhatsAppModuleService["listOrderIntents"]>>[number]
   ) {
+    if (current.cart_id) {
+      const { data: links } = (await query.graph({
+        entity: "order_cart",
+        fields: ["cart_id", "order_id"],
+        filters: { cart_id: current.cart_id },
+      } as never)) as unknown as {
+        data: Array<{ cart_id: string; order_id: string }>
+      }
+      const orderLink = links[0]
+      if (orderLink) {
+        await whatsapp.markOrderIntentCompleted({
+          intentId: current.id,
+          orderId: orderLink.order_id,
+          latePaymentAction: "completed_before_expiry_cleanup",
+        })
+        logger.info(
+          `Skipped expiry cleanup for intent ${current.id}: order ${orderLink.order_id} exists.`
+        )
+        return
+      }
+    }
     if (current.reservation_ids.length) {
       await deleteReservationsWorkflow(container).run({
         input: { ids: current.reservation_ids },

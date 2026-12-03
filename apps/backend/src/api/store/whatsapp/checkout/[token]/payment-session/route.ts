@@ -16,6 +16,7 @@ import {
 } from "../../../../../../modules/whatsapp/domain"
 import { WHATSAPP_MODULE } from "../../../../../../modules/whatsapp"
 import type WhatsAppModuleService from "../../../../../../modules/whatsapp/service"
+import { retrieveStripePaymentIntent } from "../../../../../../modules/whatsapp/stripe-client"
 
 /**
  * @oas [post] /store/whatsapp/checkout/{token}/payment-session
@@ -114,6 +115,10 @@ export async function POST(
       typeof clientSecret !== "string" ||
       typeof paymentIntentId !== "string"
     ) {
+      return undefined
+    }
+    const paymentIntent = await retrieveStripePaymentIntent(paymentIntentId)
+    if (paymentIntent.status === "canceled") {
       return undefined
     }
     return {

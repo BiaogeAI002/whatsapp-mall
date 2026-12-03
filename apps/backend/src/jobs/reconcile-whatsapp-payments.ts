@@ -5,6 +5,7 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from "@medusajs/framework/utils"
+import { deletePaymentSessionsWorkflow } from "@medusajs/medusa/core-flows"
 import { WHATSAPP_MODULE } from "../modules/whatsapp"
 import type WhatsAppModuleService from "../modules/whatsapp/service"
 import {
@@ -38,13 +39,26 @@ export default async function reconcileWhatsAppPaymentsJob(
       event.event_type === "payment_intent.payment_failed"
     ) {
       const paymentIntentId = getPaymentIntentId(event.payload)
-      const intent = paymentIntentId
-        ? await whatsapp.findIntentByPaymentIntent(paymentIntentId)
-        : undefined
+      const intent = await resolveIntent(
+        whatsapp,
+        event,
+        paymentIntentId
+      )
       if (intent && paymentIntentId) {
-        await whatsapp.resetPaymentSessionForRetry({
-          intentId: intent.id,
-          paymentIntentId,
+        await withWhatsAppPaymentLock(container, intent.id, async () => {
+          const [current] = await whatsapp.listOrderIntents(
+            { id: intent.id },
+            { take: 1 }
+          )
+          if (current?.payment_session_id) {
+            await deletePaymentSessionsWorkflow(container).run({
+              input: { ids: [current.payment_session_id] },
+            })
+          }
+          await whatsapp.resetPaymentSessionForRetry({
+            intentId: intent.id,
+            paymentIntentId,
+          })
         })
       }
       await whatsapp.markStripeEventProcessed({
@@ -65,19 +79,7 @@ export default async function reconcileWhatsAppPaymentsJob(
 
     try {
       const paymentIntentId = getPaymentIntentId(event.payload)
-      let intent = event.intent_id
-        ? (
-            await whatsapp.listOrderIntents(
-              { id: event.intent_id },
-              { take: 1 }
-            )
-          )[0]
-        : undefined
-      if (!intent && paymentIntentId) {
-        // The provider webhook can arrive milliseconds before we persist its
-        // PaymentIntent ID. Resolve the link on every retry instead of losing it.
-        intent = await whatsapp.findIntentByPaymentIntent(paymentIntentId)
-      }
+      const intent = await resolveIntent(whatsapp, event, paymentIntentId)
 
       if (!intent) {
         throw new MedusaError(
@@ -124,6 +126,19 @@ export default async function reconcileWhatsAppPaymentsJob(
           )
         }
       )
+      if (result.action === "bookkeeping_pending") {
+        await whatsapp.markStripeEventRetry({
+          eventId: event.id,
+          ownerToken: event.claim_owner,
+          error:
+            result.error ??
+            `Order ${result.orderId} exists but intent bookkeeping is pending.`,
+        })
+        logger.error(
+          `Order ${result.orderId} exists for intent ${intent.id}; retrying bookkeeping without refund.`
+        )
+        continue
+      }
       await whatsapp.markStripeEventProcessed({
         eventId: event.id,
         ownerToken: event.claim_owner,
@@ -145,7 +160,9 @@ export default async function reconcileWhatsAppPaymentsJob(
           })
         }
         await whatsapp.enqueueOutbox({
-          eventKey: `payment-alert:mismatch:${event.stripe_event_id}`,
+          eventKey: `payment-alert:mismatch:${
+            intent?.id ?? event.stripe_event_id
+          }`,
           topic: "ops.payment_alert",
           payload: {
             severity: "critical",
@@ -180,6 +197,45 @@ function getPaymentIntentId(payload: Record<string, unknown>): string | undefine
     | { object?: { id?: unknown } }
     | undefined
   return typeof data?.object?.id === "string" ? data.object.id : undefined
+}
+
+function getMetadataIntentId(payload: Record<string, unknown>): string | undefined {
+  const data = payload.data as
+    | { object?: { metadata?: { whatsapp_order_intent_id?: unknown } } }
+    | undefined
+  const intentId = data?.object?.metadata?.whatsapp_order_intent_id
+  return typeof intentId === "string" ? intentId : undefined
+}
+
+async function resolveIntent(
+  whatsapp: WhatsAppModuleService,
+  event: ClaimedStripeEvent,
+  paymentIntentId?: string
+) {
+  if (event.intent_id) {
+    const [intent] = await whatsapp.listOrderIntents(
+      { id: event.intent_id },
+      { take: 1 }
+    )
+    if (intent) {
+      return intent
+    }
+  }
+  if (paymentIntentId) {
+    const intent = await whatsapp.findIntentByPaymentIntent(paymentIntentId)
+    if (intent) {
+      return intent
+    }
+  }
+  const metadataIntentId = getMetadataIntentId(event.payload)
+  if (metadataIntentId) {
+    const [intent] = await whatsapp.listOrderIntents(
+      { id: metadataIntentId },
+      { take: 1 }
+    )
+    return intent
+  }
+  return undefined
 }
 
 export const config = {

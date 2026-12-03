@@ -61,6 +61,9 @@ describe("WhatsApp payment reconciliation", () => {
   const carts = {
     listCarts: jest.fn(),
   }
+  const query = {
+    graph: jest.fn(),
+  }
   const logger = {
     error: jest.fn(),
     info: jest.fn(),
@@ -69,6 +72,7 @@ describe("WhatsApp payment reconciliation", () => {
     resolve: jest.fn((key: string) => {
       if (key === "whatsapp") return whatsapp
       if (key === Modules.CART) return carts
+      if (key === ContainerRegistrationKeys.QUERY) return query
       if (key === ContainerRegistrationKeys.LOGGER) return logger
       throw new Error(`Unexpected container key ${key}`)
     }),
@@ -87,6 +91,7 @@ describe("WhatsApp payment reconciliation", () => {
     whatsapp.markOrderIntentCompleted.mockResolvedValue([])
     whatsapp.markOrderIntentExpired.mockResolvedValue([])
     whatsapp.enqueueOutbox.mockResolvedValue({ duplicate: false })
+    query.graph.mockResolvedValue({ data: [] })
   })
 
   it("rejects PaymentIntent amount, currency, session, cart or instance mismatches", () => {
@@ -140,6 +145,11 @@ describe("WhatsApp payment reconciliation", () => {
 
   it("places the late order when the Cart and inventory can still complete", async () => {
     carts.listCarts.mockResolvedValue([{ id: "cart-1" }])
+    query.graph
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValueOnce({
+        data: [{ id: "order-1", cart: { id: "cart-1" } }],
+      })
     mockedCompleteCart.mockReturnValue({
       run: jest.fn().mockResolvedValue({ result: { id: "order-1" } }),
     } as never)
@@ -155,6 +165,43 @@ describe("WhatsApp payment reconciliation", () => {
       orderId: "order-1",
       latePaymentAction: "completed_after_expiry",
     })
+    expect(mockedRefund).not.toHaveBeenCalled()
+  })
+
+  it("keeps the completed order and retries bookkeeping instead of refunding", async () => {
+    carts.listCarts.mockResolvedValue([{ id: "cart-1" }])
+    query.graph
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValueOnce({
+        data: [{ id: "order-1", cart: { id: "cart-1" } }],
+      })
+    whatsapp.markOrderIntentCompleted.mockRejectedValueOnce(
+      new Error("intent write timeout")
+    )
+    mockedCompleteCart.mockReturnValue({
+      run: jest.fn().mockResolvedValue({ result: { id: "order-1" } }),
+    } as never)
+
+    await expect(
+      reconcileSuccessfulPayment(container as never, intent)
+    ).resolves.toEqual({
+      action: "bookkeeping_pending",
+      orderId: "order-1",
+      error: "intent write timeout",
+    })
+    expect(mockedRefund).not.toHaveBeenCalled()
+  })
+
+  it("rejects a completed workflow result that returns the Cart ID", async () => {
+    carts.listCarts.mockResolvedValue([{ id: "cart-1" }])
+    query.graph.mockResolvedValue({ data: [] })
+    mockedCompleteCart.mockReturnValue({
+      run: jest.fn().mockResolvedValue({ result: { id: "cart-1" } }),
+    } as never)
+
+    await expect(
+      reconcileSuccessfulPayment(container as never, intent)
+    ).rejects.toThrow(/did not return a distinct order ID/)
     expect(mockedRefund).not.toHaveBeenCalled()
   })
 })

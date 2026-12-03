@@ -89,7 +89,7 @@ export async function refundStripePaymentIntent(input: {
   return stripeRequest<StripeRefund>("/refunds", {
     method: "POST",
     body,
-    idempotencyKey: `whatsapp-expired-refund-${input.intentId}`,
+    idempotencyKey: `whatsapp-expired-refund-${input.intentId}-${input.paymentIntentId}`,
   })
 }
 

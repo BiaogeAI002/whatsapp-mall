@@ -14,88 +14,82 @@
 #4 [backend internal] load metadata for docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
 #4 DONE 0.0s
 
-#5 [backend internal] load .dockerignore
+#5 [storefront internal] load .dockerignore
 #5 transferring context: 2B done
 #5 DONE 0.0s
 
-#6 [backend  1/10] FROM docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+#6 [storefront  1/10] FROM docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
 #6 DONE 0.0s
 
 #7 [storefront internal] load build context
-#7 transferring context: 36.41kB 0.0s done
+#7 transferring context: 36.94kB 0.0s done
 #7 DONE 0.0s
 
-#8 [storefront  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
-#8 CACHED
+#8 [backend internal] load build context
+#8 transferring context: 134.81kB 0.0s done
+#8 DONE 0.0s
 
-#9 [storefront 6/9] COPY apps/storefront/package.json apps/storefront/package.json
+#9 [storefront 5/9] COPY apps/backend/package.json apps/backend/package.json
 #9 CACHED
 
-#10 [storefront  3/10] WORKDIR /app
+#10 [storefront 4/9] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 #10 CACHED
 
-#11 [storefront 7/9] RUN pnpm install --frozen-lockfile
+#11 [storefront 8/9] COPY apps/storefront apps/storefront
 #11 CACHED
 
-#12 [storefront 4/9] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#12 [storefront 7/9] RUN pnpm install --frozen-lockfile
 #12 CACHED
 
-#13 [storefront 5/9] COPY apps/backend/package.json apps/backend/package.json
+#13 [storefront 6/9] COPY apps/storefront/package.json apps/storefront/package.json
 #13 CACHED
 
-#14 [storefront 8/9] COPY apps/storefront apps/storefront
+#14 [storefront 9/9] WORKDIR /app/apps/storefront
 #14 CACHED
 
-#15 [storefront 9/9] WORKDIR /app/apps/storefront
-#15 CACHED
+#15 [storefront] exporting to image
+#15 exporting layers done
+#15 writing image sha256:7b5f4b60cf357e0b96dfb58f2a96794b6352fd27d6d7167da53484c21760100b done
+#15 naming to docker.io/library/whatsapp-mall-t01-storefront done
+#15 DONE 0.0s
 
-#16 [backend internal] load build context
-#16 transferring context: 134.23kB 0.0s done
-#16 DONE 0.1s
+#16 [backend  6/10] COPY apps/storefront/package.json apps/storefront/package.json
+#16 CACHED
 
-#17 [storefront] exporting to image
-#17 exporting layers done
-#17 writing image sha256:623cd606d5c00a47233cfdaff88dca3b3d489d58d00ba7cd1d1f5139ece13668 done
-#17 naming to docker.io/library/whatsapp-mall-t01-storefront done
-#17 DONE 0.0s
+#17 [backend  4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#17 CACHED
 
-#18 [storefront] resolving provenance for metadata file
-#18 DONE 0.0s
+#18 [backend  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
+#18 CACHED
 
-#19 [backend  6/10] COPY apps/storefront/package.json apps/storefront/package.json
+#19 [backend  3/10] WORKDIR /app
 #19 CACHED
 
 #20 [backend  5/10] COPY apps/backend/package.json apps/backend/package.json
 #20 CACHED
 
-#21 [backend  8/10] COPY apps/backend apps/backend
+#21 [backend  7/10] RUN pnpm install --frozen-lockfile
 #21 CACHED
 
-#10 [backend  3/10] WORKDIR /app
-#10 CACHED
-
-#22 [backend  4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#22 [backend  8/10] COPY apps/backend apps/backend
 #22 CACHED
 
-#23 [backend  7/10] RUN pnpm install --frozen-lockfile
+#23 [backend  9/10] WORKDIR /app/apps/backend
 #23 CACHED
 
-#24 [backend  9/10] WORKDIR /app/apps/backend
+#24 [backend 10/10] RUN pnpm build
 #24 CACHED
 
-#8 [backend  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
-#8 CACHED
-
-#25 [backend 10/10] RUN pnpm build
-#25 CACHED
+#25 [storefront] resolving provenance for metadata file
+#25 DONE 0.0s
 
 #26 [backend] exporting to image
 #26 exporting layers done
-#26 writing image sha256:700662cc776aa093352590867048bc7ba500de47c29d2d183231c510d072ee3e done
+#26 writing image sha256:14c553f783123c487eda33173d244228719f17fddd4a79b731d2184f4266d782 done
 #26 naming to docker.io/library/whatsapp-mall-t01-backend done
 #26 DONE 0.0s
 
 #27 [backend] resolving provenance for metadata file
 #27 DONE 0.0s
- whatsapp-mall-t01-storefront  Built
  whatsapp-mall-t01-backend  Built
+ whatsapp-mall-t01-storefront  Built
