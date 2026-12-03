@@ -1,6 +1,6 @@
 # 上线检查清单（Go-Live Checklist）
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[deployment.md](deployment.md)、[environment-matrix.md](environment-matrix.md)、[runbook.md](runbook.md)、[observability.md](observability.md)、[security-baseline.md](../security/security-baseline.md)、[acceptance.md](../product/acceptance.md)
 > 用法：每项填写「负责人 + 证据链接/记录」；标 **【阻塞】** 的项未完成不得上线。上线评审时逐项过，全部通过才允许切换生产流量。
 

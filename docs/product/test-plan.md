@@ -1,6 +1,6 @@
 # 测试计划
 
-> 状态：草案 · v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[验收标准](acceptance.md)、[证据索引](evidence-index.md)、[工程契约](../engineering/contracts.md)、[CI/CD](../engineering/ci-cd.md)。
 
 ## 1. 目标与原则

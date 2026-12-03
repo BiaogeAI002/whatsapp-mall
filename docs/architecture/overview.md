@@ -1,7 +1,7 @@
 # 架构总览
 
-> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
-> 来源：架构主控Coordinator《WhatsApp 商城 — 流程与架构》（v0.4），本文件修订至 v0.6；术语见 [docs/README.md](../README.md)。
+> 状态：草案，未落地 · v0.7 · 2026-12-03
+> 来源：架构主控Coordinator《WhatsApp 商城 — 流程与架构》（v0.4），本文件修订至 v0.7；术语见 [docs/README.md](../README.md)。
 
 ## 1. 角色
 
@@ -65,7 +65,7 @@ flowchart TD
     K -->|COD 签收 / 一键确认| P["记录线下收款；妥投 7 天后自动关单（无售后）"]
 ```
 
-## 4. 系统时序（v0.6）
+## 4. 系统时序（v0.7）
 
 ```mermaid
 sequenceDiagram

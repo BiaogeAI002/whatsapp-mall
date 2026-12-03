@@ -1,6 +1,6 @@
 # 工程契约
 
-> 状态：草案 · v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[验收标准](../product/acceptance.md) AC-QA-04、AC-QA-05，[ADR-001](../adr/ADR-001-stack.md)，[测试计划](../product/test-plan.md)。
 
 ## 1. 契约范围
@@ -27,13 +27,13 @@
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm exec medusa-oas oas \
+npx medusa-oas oas \
   --type combined \
   --paths ./apps/backend/src \
-  --out-dir ./oas
+  --out-dir ./apps/backend/oas
 ```
 
-产物固定为 `oas/combined.oas.json`，该文件是前端与第三方集成使用的 API 锁文件，必须提交。CI 不使用 `--force`，生成的 OAS 校验失败时直接失败。
+产物固定为 `apps/backend/oas/combined.oas.json`，该文件是前端与第三方集成使用的 API 锁文件，必须提交。CI 不使用 `--force`，生成的 OAS 校验失败时直接失败。
 
 若 Medusa 或 OAS CLI 版本变化，PR 必须同时包含：
 

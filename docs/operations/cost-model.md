@@ -1,6 +1,6 @@
 # 单均成本模型
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[open-questions.md](../product/open-questions.md) 第 7 项（T01 产出）、[merchant-onboarding.md](../product/merchant-onboarding.md)、[deployment.md](deployment.md)
 > **本文件所有费率与价格为待核实估算，不构成承诺。** 首批市场确定后按当地实际费率重算。
 

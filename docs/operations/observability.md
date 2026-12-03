@@ -1,6 +1,6 @@
 # 可观测性（日志 / 指标 / 告警）
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[deployment.md](deployment.md)、[runbook.md](runbook.md)（故障处理步骤）、[security-baseline.md](../security/security-baseline.md)（PII 脱敏）
 > 原则：MVP 不搞重资产——结构化日志 + Uptime Kuma + 轻量指标采集；告警先发群/邮件，不上重型告警平台。
 

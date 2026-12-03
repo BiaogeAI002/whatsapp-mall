@@ -1,6 +1,6 @@
 # 环境对照表（Environment Matrix）
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[deployment.md](deployment.md)、[runbook.md](runbook.md)、[go-live-checklist.md](go-live-checklist.md)、[ADR-001-stack.md](../adr/ADR-001-stack.md)
 > 目的：把所有"哪个环境用哪套凭据、域名、数据"写成一张可核对的表，杜绝凭据串用。
 

@@ -1,6 +1,6 @@
 # 路线图（草案）
 
-> 状态：草案 · v0.7 · 2026-12-03（未落地）
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 范围：M0 方案 → M1 单租户 MVP → M2 多租户 silo；日期为 TBD，依赖见文末。
 > 关联：[scope.md](scope.md)、[design-backlog.md](design-backlog.md)、[acceptance.md](acceptance.md)、[risk-register.md](risk-register.md)
 

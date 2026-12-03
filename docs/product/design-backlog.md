@@ -1,6 +1,6 @@
 # 设计补齐清单（design-backlog）
 
-> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 来源：design backlog 讨论（各组结论汇总）。P0 = 动工前必须；P1 = MVP 内可补；P2 = 二期。
 
 ## P0（动工前必须补）
@@ -17,8 +17,8 @@
 10. **商品消息格式约束**：列表 10 行、行标题 24 字、描述 72 字、按钮 20 字；变体分步（商品→变体→数量）；分类最多两级；翻页规则；图片公网 HTTPS；售罄展示；商品字段录入规范（小语种截断风险）。
 11. **前端错误码目录**：结账页/WhatsApp 话术/Admin 共用；OpenAPI 生成前端类型。
 12. **税务/收据**：MVP 含税价 + Region 单税率；订单收据（不承诺各市场法定发票）；按币种最小单位舍入；退款按含税金额比例冲减；商品税类字段预留不启用；法定发票/多税率/价外税/credit note 二期。
-13. **退款/退货 MVP**：顾客发「退款/售后」→ 固定话术 + 转人工占位；Admin 操作；单商户无多级审批；退款权限 + 审计；按商品部分退款（Medusa refund items）；退货入库触发回补；COD 线下退款记录；退款处理/完成模板通知；按金额部分退款 P1。
-14. **部署 P0**：staging 同 VPS 独立 Compose（独立库/Redis/凭据/卷 + 资源限额），与 prod 不共用 WABA/Stripe；域名/SSL；发布回滚 + 迁移前 DB 快照；每日备份 + 季度恢复演练；监控面板（存活/5xx/支付回调/WhatsApp webhook/outbox 堆积/库存过期/磁盘/SSL/备份）；部署事件通道（GitHub Actions→Orca CLI，fallback Orca webhook）。
+13. **退款/退货 MVP**：顾客发「退款/售后」→ 固定话术 + 转人工占位；Admin 操作；单商户无多级审批；退款权限 + 审计；MVP 只做按商品部分退款（Medusa refund items）；退货入库触发回补；COD 线下退款记录；退款处理/完成模板通知；按金额部分退款 P1。
+14. **部署 P0**：staging 同 VPS 独立 Compose（独立库/Valkey/凭据/卷 + 资源限额），与 prod 不共用 WABA/Stripe；域名/SSL；发布回滚 + 迁移前 DB 快照；每日备份 + 季度恢复演练；监控面板（存活/5xx/支付回调/WhatsApp webhook/outbox 堆积/库存过期/磁盘/SSL/备份）；部署事件通道（GitHub Actions→Orca CLI，fallback Orca webhook）。
 
 ## P1（MVP 内边做边定）
 

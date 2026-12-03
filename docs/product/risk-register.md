@@ -1,6 +1,6 @@
 # 风险登记（草案）
 
-> 状态：草案 · v0.7 · 2026-12-03（未落地）
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 范围：MVP（M0–M1）主要风险；多租户二期风险标注 M2。
 > 关联：[design-backlog.md](design-backlog.md)、[open-questions.md](open-questions.md)、[scope.md](scope.md)
 

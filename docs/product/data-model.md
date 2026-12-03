@@ -1,6 +1,6 @@
 # 数据模型（草案）
 
-> 状态：草案 · v0.7 · 2026-12-03（未落地）
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 范围：MVP 自有表（order_intent / conversation_cart / outbox / retailer 映射 / customer identity / PII）；Medusa 原生表不在本文件重复。
 > 关联：[docs/README.md](../README.md) 术语表、[design-backlog.md](design-backlog.md) P0、[acceptance.md](acceptance.md)、[overview.md](../architecture/overview.md)
 
@@ -128,7 +128,45 @@ erDiagram
     ORDER_INTENT }o--|| PRODUCT_RETAILER_MAP : "retailer_id"
 ```
 
-## 8. 待核实 / 待登记
+## 8. inbox（入站事件）
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | uuid PK | 主键 |
+| instance_id | text not null | 部署实例标识 |
+| waba_id | text not null | Meta WABA |
+| meta_message_id | text not null | Meta 消息 ID |
+| event_type | text not null | 如 message / order / status |
+| payload | jsonb not null | 原始事件（加密/访问受限，保留期见 PII 规则） |
+| received_at | timestamptz not null | 接收时间 |
+| processed_at | timestamptz null | 处理完成时间 |
+| status | text not null | received / processing / processed / failed |
+| attempts | integer not null default 0 | 重试次数 |
+| last_error | text null | 最后错误 |
+
+- 唯一键：`meta_message_id`（配合实例校验）；索引：`(instance_id, waba_id, received_at)`、`(status, received_at)`。
+- 与 [contracts.md](../engineering/contracts.md) 的事件信封、at-least-once 约定对齐。
+
+## 9. COD 收款状态
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | uuid PK | 主键 |
+| instance_id | text not null | 部署实例标识 |
+| order_id | text not null | Medusa Order ID（T01 核实类型） |
+| status | text not null | pending / collected（`cod_collection_status`） |
+| amount | integer not null | 收款金额（最小单位） |
+| currency | text not null | 币种 |
+| collected_at | timestamptz null | 确认收款时间 |
+| confirmed_by | text null | 操作者 |
+| method | text null | cash / transfer / other |
+| evidence_note | text null | 线下凭证备注 |
+| created_at / updated_at | timestamptz not null | |
+
+- `cod_collection_status` 与 Medusa `payment_status` 分开，不用 Paid 表示 COD 收款。
+- 存储：自有表或 Medusa order metadata（T01 实现时定）。
+
+## 10. 待核实 / 待登记
 
 - Medusa Cart / Order ID 类型与模块表结构（T01 核实）。
 - conversation_cart 唯一键是否加 conversation/thread 维度（T01 核实 Meta 会话标识）。

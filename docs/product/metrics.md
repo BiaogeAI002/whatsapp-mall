@@ -1,6 +1,6 @@
 # 指标与报表（草案）
 
-> 状态：草案 · v0.7 · 2026-12-03（未落地）
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 范围：MVP 核心指标定义；报表与看板为 P2。
 > 关联：[scope.md](scope.md)、[merchant-sop.md](merchant-sop.md)、[data-model.md](data-model.md)
 
@@ -8,13 +8,14 @@
 
 | 指标 | 定义 | 数据来源 | 备注 |
 |---|---|---|---|
-| GMV（毛交易额） | 已支付订单金额合计（含 COD 已确认收款；不含已取消/已退款） | Medusa Order / payment | 多币种按报表币种折算，注明汇率来源 |
-| AOV（客单价） | GMV / 已支付订单数 | 同上 | 分市场/币种统计 |
-| 下单转化率 | 已支付订单数 / 提交订单意向数 | order_intent → Order | 分母排除测试单与重复提交 |
-| 结账链接支付率 | 已支付订单数 / 结账链接发送数 | order_intent / outbox | 观察链接过期与支付失败 |
+| 成交订单 | 在线支付已支付 + COD 已下单/已确认收款 | Order / payment / cod_collection_status | 统一作为 GMV/AOV/转化率/COD 占比/退款率的分母 |
+| GMV（毛交易额） | 成交订单金额合计（在线支付已支付 + COD 已下单/已确认收款；不含已取消/已退款） | Medusa Order / payment | 多币种按报表币种折算，注明汇率来源 |
+| AOV（客单价） | GMV / 成交订单数 | 同上 | 分市场/币种统计 |
+| 下单转化率 | 成交订单数 / 提交订单意向数 | order_intent → Order | 分母排除测试单与重复提交 |
+| 结账链接支付率 | 成交订单数 / 结账链接发送数 | order_intent / outbox | 观察链接过期与支付失败 |
 | 购物车加购率 | 有加购的会话数 / 进入商品详情的会话数 | conversation_cart | 会话按 BSUID 去重 |
-| COD 占比 | COD 订单数 / 已支付订单数 | Order payment method | 分市场统计 |
-| 退款率 | 退款订单数 / 已支付订单数 | Refund | 区分全额/部分 |
+| COD 占比 | COD 成交订单数 / 成交订单数 | Order payment method | 分市场统计 |
+| 退款率 | 退款订单数 / 成交订单数 | Refund | 区分全额/部分 |
 | 取消率 | 取消订单数 / 订单意向数 | order_intent status | 关注库存/超时原因 |
 | 模板消息成本 | 各模板发送量 × 单价 | outbox / Meta 计费 | 按市场/语言 |
 | 支付手续费 | 支付金额 × 费率 | Stripe 结算 | 分币种 |

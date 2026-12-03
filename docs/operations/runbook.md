@@ -1,6 +1,6 @@
 # 运维手册（Runbook）
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[deployment.md](deployment.md)、[environment-matrix.md](environment-matrix.md)、[observability.md](observability.md)、[go-live-checklist.md](go-live-checklist.md)
 > 原则：所有操作按步骤执行并留记录；破坏性操作前先快照；不确定时先上报组长，不自行发挥。
 

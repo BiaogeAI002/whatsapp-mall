@@ -1,6 +1,6 @@
 # 部署与运维
 
-> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[ADR-001-stack.md](../adr/ADR-001-stack.md)（基础设施选型）、[security-baseline.md](../security/security-baseline.md)
 
 ## 1. 目标拓扑（单租户）
@@ -41,7 +41,7 @@ GitHub Actions：
 
 ## 4. 告警最低线
 
-- 服务存活（backend / storefront / web）
+- 服务存活（backend / storefront / Admin）
 - 5xx 错误率
 - 支付回调失败
 - WhatsApp webhook 失败 / 延迟
@@ -52,7 +52,7 @@ GitHub Actions：
 
 ## 5. 多租户演进
 
-- 从第一天用脚本 / IaC 开通租户（一期只跑一个也这么干）。
+- 从第一天用脚本 / IaC 开通实例（一期只跑一个也这么干）。
 - 二期控制面统一开通、升级、备份、监控、计费；silo = 每租户一套 Medusa + 独立库。
 - 部署脚本化是硬约束，避免每开一店手工配置。
 
