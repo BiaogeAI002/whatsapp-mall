@@ -22,35 +22,35 @@ apps/backend lint: Done
 > @whatsapp-mall/backend@0.0.1 test /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > TEST_TYPE=unit NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
 
-PASS src/subscribers/__tests__/order-placed.unit.spec.ts
-PASS src/workflows/__tests__/expire-whatsapp-quotes.unit.spec.ts
-PASS src/jobs/__tests__/reconcile-whatsapp-payments.unit.spec.ts
 PASS src/workflows/__tests__/reconcile-whatsapp-payment.unit.spec.ts
-PASS src/api/store/whatsapp/checkout/__tests__/routes.unit.spec.ts
 PASS src/workflows/__tests__/process-whatsapp-inbox.unit.spec.ts
+PASS src/jobs/__tests__/reconcile-whatsapp-payments.unit.spec.ts
+PASS src/workflows/__tests__/expire-whatsapp-quotes.unit.spec.ts
+PASS src/subscribers/__tests__/order-placed.unit.spec.ts
 PASS src/modules/whatsapp/__tests__/stripe-client.unit.spec.ts
+PASS src/api/store/whatsapp/checkout/__tests__/routes.unit.spec.ts
 PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
 
 Test Suites: 8 passed, 8 total
-Tests:       30 passed, 30 total
+Tests:       37 passed, 37 total
 Snapshots:   0 total
-Time:        4.86 s, estimated 5 s
+Time:        4.773 s, estimated 5 s
 Ran all test suites.
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
 
 > @whatsapp-mall/backend@0.0.1 test:integration:modules /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > TEST_TYPE=integration:modules NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
 
-(node:385045) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(node:426880) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
-PASS src/modules/whatsapp/__tests__/service.integration.spec.ts
+PASS src/modules/whatsapp/__tests__/service.integration.spec.ts (5.031 s)
 PASS src/modules/whatsapp/__tests__/stripe-client.unit.spec.ts
 PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
 
 Test Suites: 3 passed, 3 total
-Tests:       21 passed, 21 total
+Tests:       23 passed, 23 total
 Snapshots:   0 total
-Time:        5.11 s, estimated 6 s
+Time:        5.88 s, estimated 6 s
 Ran all test suites.
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
 
@@ -67,8 +67,8 @@ Force exiting Jest: Have you considered using `--detectOpenHandles` to detect as
 [32minfo[39m:    Compiling backend source...
 [32minfo[39m:    Removing existing ".medusa/server" folder
 [32minfo[39m:    Compiling frontend source...
-[32minfo[39m:    Backend build completed successfully (6.87s)
-[32minfo[39m:    Frontend build completed successfully (8.06s)
+[32minfo[39m:    Backend build completed successfully (6.56s)
+[32minfo[39m:    Frontend build completed successfully (7.70s)
 
 > @whatsapp-mall/backend@0.0.1 contracts:check /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > node ./scripts/generate-oas.mjs /tmp/whatsapp-mall-oas && diff -u ./oas/combined.oas.json /tmp/whatsapp-mall-oas/combined.oas.json
@@ -81,7 +81,7 @@ Generated /tmp/whatsapp-mall-oas/combined.oas.json from Medusa 2.23.0 + project 
 > openapi-typescript ./oas/combined.oas.json -o ../storefront/src/lib/api-types.ts
 
 ✨ openapi-typescript 7.13.0
-🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [833.4ms]
+🚀 ./oas/combined.oas.json → ../storefront/src/lib/api-types.ts [848.4ms]
 
 > @whatsapp-mall/storefront@0.0.1 build /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/storefront
 > next build
@@ -90,15 +90,15 @@ Generated /tmp/whatsapp-mall-oas/combined.oas.json from Medusa 2.23.0 + project 
 ✓ Running next.config.js took 15ms
 
   Creating an optimized production build ...
-✓ Compiled successfully in 48ms
+✓ Compiled successfully in 49ms
   Running TypeScript ...
-  Finished TypeScript in 1008ms ...
+  Finished TypeScript in 1024ms ...
   Collecting page data using 5 workers ...
   Generating static pages using 5 workers (0/4) ...
   Generating static pages using 5 workers (1/4)
   Generating static pages using 5 workers (2/4)
   Generating static pages using 5 workers (3/4)
-✓ Generating static pages using 5 workers (4/4) in 122ms
+✓ Generating static pages using 5 workers (4/4) in 118ms
   Finalizing page optimization ...
 
 Route (app)

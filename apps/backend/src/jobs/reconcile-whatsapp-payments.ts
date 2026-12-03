@@ -38,33 +38,53 @@ export default async function reconcileWhatsAppPaymentsJob(
       event.event_type === "payment_intent.canceled" ||
       event.event_type === "payment_intent.payment_failed"
     ) {
-      const paymentIntentId = getPaymentIntentId(event.payload)
-      const intent = await resolveIntent(
-        whatsapp,
-        event,
-        paymentIntentId
-      )
-      if (intent && paymentIntentId) {
-        await withWhatsAppPaymentLock(container, intent.id, async () => {
-          const [current] = await whatsapp.listOrderIntents(
-            { id: intent.id },
-            { take: 1 }
-          )
-          if (current?.payment_session_id) {
-            await deletePaymentSessionsWorkflow(container).run({
-              input: { ids: [current.payment_session_id] },
-            })
-          }
-          await whatsapp.resetPaymentSessionForRetry({
-            intentId: intent.id,
-            paymentIntentId,
+      try {
+        const paymentIntentId = getPaymentIntentId(event.payload)
+        const intent = await resolveIntent(
+          whatsapp,
+          event,
+          paymentIntentId
+        )
+        if (intent && paymentIntentId) {
+          await withWhatsAppPaymentLock(container, intent.id, async () => {
+            const [current] = await whatsapp.listOrderIntents(
+              { id: intent.id },
+              { take: 1 }
+            )
+            if (
+              current?.status === "ready" &&
+              current.stripe_payment_intent_id === paymentIntentId &&
+              current.payment_session_id
+            ) {
+              await deletePaymentSessionsWorkflow(container).run({
+                input: { ids: [current.payment_session_id] },
+              })
+              await whatsapp.resetPaymentSessionForRetry({
+                intentId: intent.id,
+                paymentIntentId,
+              })
+            } else {
+              logger.info(
+                `Ignored stale ${event.event_type} for ${paymentIntentId}; it does not own the current intent session.`
+              )
+            }
           })
+        }
+        await whatsapp.markStripeEventProcessed({
+          eventId: event.id,
+          ownerToken: event.claim_owner,
         })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        await whatsapp.markStripeEventRetry({
+          eventId: event.id,
+          ownerToken: event.claim_owner,
+          error: message,
+        })
+        logger.error(
+          `Stripe non-success event ${event.id} could not be reconciled: ${message}`
+        )
       }
-      await whatsapp.markStripeEventProcessed({
-        eventId: event.id,
-        ownerToken: event.claim_owner,
-      })
       continue
     }
     if (event.event_type !== "payment_intent.succeeded") {

@@ -84,6 +84,7 @@ curl --fail --silent -X POST \
   "http://localhost:9000/store/carts/$cart_id/complete" \
   > /tmp/whatsapp-mall-t01-order.json
 node -e "const x=require('/tmp/whatsapp-mall-t01-order.json'); console.log('manual_fallback_order=' + JSON.stringify({type:x.type,order_id:x.order?.id,total:x.order?.total,currency:x.order?.currency_code,status:x.order?.status,error:x.error}))"
+docker exec whatsapp-mall-t01-backend-1 pnpm verify:order-cart
 
 for _ in $(seq 1 10); do
   outbox_status="$(psql_value "select status from whatsapp_outbox_event where topic='whatsapp.order_confirmation' order by created_at desc limit 1")"

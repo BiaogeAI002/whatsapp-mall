@@ -1,20 +1,34 @@
 backend_health=200
 admin_http=200
 storefront_http=200
-first_webhook={"received":true,"events":[{"event_id":"01M8XVHCWYR6Q1502H7BW5A13Q","duplicate":false}]}
+first_webhook={"received":true,"events":[{"event_id":"01M8XW8ATZ9JEBG5QDPTE3HA28","duplicate":false}]}
 intent_status=ready
-duplicate_webhook={"received":true,"events":[{"event_id":"01M8XVHCWYR6Q1502H7BW5A13Q","duplicate":true}]}
+duplicate_webhook={"received":true,"events":[{"event_id":"01M8XW8ATZ9JEBG5QDPTE3HA28","duplicate":true}]}
 inbox=1
 intents=1
 active_reservations=1
-checkout={"checkout":{"intent_id":"01M8XVHDCDF46T33SFYVH1FMCJ","cart_id":"cart_01M8XVHDVTPDA8J4P9R46YDXR3","status":"ready","order_id":null,"currency_code":"eur","total":60,"expires_at":"2026-12-03T12:14:50.085Z","items":[{"id":"cali_01M8XVHDVVJD7MST1KB3J40F67","title":"T01 Verification Product","quantity":2,"unit_price":25}]}}
-stripe_payment_session_http=503 body={"code":"stripe_not_configured","message_key":"payment.stripe_not_configured","retryable":false,"correlation_id":"85d51144-577c-4664-98fe-264fd83a2ec2"}
-manual_fallback_order={"type":"order","order_id":"order_01M8XVHFFV075P2YX2SPS8BE8J","total":60,"currency":"eur","status":"pending"}
+checkout={"checkout":{"intent_id":"01M8XW8BCRT7TX9QSQCQCWYGZQ","cart_id":"cart_01M8XW8BWWD7G0E0ZNMGSH0VTT","status":"ready","order_id":null,"currency_code":"eur","total":60,"expires_at":"2026-12-03T12:27:22.067Z","items":[{"id":"cali_01M8XW8BWY3NZC8FG6ZJA3DZR8","title":"T01 Verification Product","quantity":2,"unit_price":25}]}}
+stripe_payment_session_http=503 body={"code":"stripe_not_configured","message_key":"payment.stripe_not_configured","retryable":false,"correlation_id":"990b333d-7421-496a-b2e4-5960378e4f95"}
+manual_fallback_order={"type":"order","order_id":"order_01M8XW8DVCXXYJYCZGGQ8J0RC1","total":60,"currency":"eur","status":"pending"}
+
+> @whatsapp-mall/backend@0.0.1 verify:order-cart /app/apps/backend
+> medusa exec ./src/scripts/verify-order-cart.ts
+
+[32minfo[39m:    Executing script at ./src/scripts/verify-order-cart.ts...
+[32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
+[32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
+[33mwarn[39m:    Local Event Bus installed. This is not recommended for production.
+[32minfo[39m:    Connection to Redis in "locking-redis" provider established
+[32minfo[39m:    No workflow to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/workflows. skipped.
+[32minfo[39m:    No subscriber to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+nod_ca37cd487d8b195f1777e33cbf14ef47/node_modules/@medusajs/draft-order/.medusa/server/src/subscribers. skipped.
+[32minfo[39m:    No subscriber to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.0_@medusajs+admin-sdk@2.23.0_@medusajs+cli@2.23.0_@types+node@20.1_f8010048d1a72749b0e1a58e3c1e1707/node_modules/@medusajs/cloud/.medusa/server/src/subscribers. skipped.
+[32minfo[39m:    {"event":"t01.order_cart.query.verified","cart_id":"cart_01M8XW8BWWD7G0E0ZNMGSH0VTT","order_id":"order_01M8XW8DVCXXYJYCZGGQ8J0RC1"}
+[32minfo[39m:    Finished executing script.
 order_confirmation_outbox=sent
 intent_after_order=completed
 active_reservations_after_order=0
 NAME                             IMAGE                          COMMAND                  SERVICE      CREATED          STATUS                    PORTS
-whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      32 seconds ago   Up 30 seconds (healthy)
-whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     3 minutes ago    Up 3 minutes (healthy)    127.0.0.1:55432->5432/tcp
-whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   15 seconds ago   Up 13 seconds (healthy)
-whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       3 minutes ago    Up 3 minutes (healthy)    127.0.0.1:56379->6379/tcp
+whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      41 seconds ago   Up 37 seconds (healthy)
+whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     41 seconds ago   Up 41 seconds (healthy)   127.0.0.1:55432->5432/tcp
+whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   16 seconds ago   Up 15 seconds (healthy)
+whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       41 seconds ago   Up 41 seconds (healthy)   127.0.0.1:56379->6379/tcp

@@ -264,6 +264,26 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       )
     })
 
+    it("does not overwrite a completed intent with manual review", async () => {
+      const { intent } = await createIntent("wamid.completed-mismatch")
+      await service.updateOrderIntents({
+        selector: { id: intent.id },
+        data: {
+          status: "completed",
+          completed_order_id: "order-completed",
+        },
+      })
+
+      await service.markPaymentMismatch({
+        intentId: intent.id,
+        message: "late mismatch",
+      })
+
+      const [current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("completed")
+      expect(current.completed_order_id).toBe("order-completed")
+    })
+
     it("claims outbox work once and moves exhausted retries to dead", async () => {
       await service.enqueueOutbox({
         eventKey: "outbox.claim",
@@ -511,6 +531,76 @@ moduleIntegrationTestRunner<WhatsAppModuleService>({
       })
       expect(event.status).toBe("dead")
       expect(global.fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it("accepts an old mapped PI after a newer PI is current", async () => {
+      const { intent } = await createIntent("wamid.job-old-pi")
+      await service.updateOrderIntents({
+        selector: { id: intent.id },
+        data: {
+          status: "ready",
+          cart_id: "cart-old-pi",
+          recalculated_total: 60,
+        },
+      })
+      await service.recordPaymentSession({
+        intentId: intent.id,
+        paymentSessionId: "payses-old-pi",
+        stripePaymentIntentId: "pi-old-mapped",
+      })
+      await service.resetPaymentSessionForRetry({
+        intentId: intent.id,
+        paymentIntentId: "pi-old-mapped",
+      })
+      await service.recordPaymentSession({
+        intentId: intent.id,
+        paymentSessionId: "payses-new-pi",
+        stripePaymentIntentId: "pi-new-current",
+      })
+      const oldPayload = {
+        id: "evt-old-mapped",
+        type: "payment_intent.succeeded",
+        data: {
+          object: {
+            id: "pi-old-mapped",
+            metadata: paymentMetadata(
+              intent.id,
+              "cart-old-pi",
+              "payses-old-pi"
+            ),
+          },
+        },
+      }
+      await service.recordStripeEvent({
+        eventId: "evt-old-mapped",
+        eventType: "payment_intent.succeeded",
+        intentId: intent.id,
+        payload: oldPayload,
+      })
+      process.env.STRIPE_API_KEY = "sk_test_mock"
+      global.fetch = jest.fn().mockResolvedValue(
+        stripeResponse({
+          id: "pi-old-mapped",
+          status: "succeeded",
+          amount: 6000,
+          amount_received: 6000,
+          currency: "eur",
+          metadata: paymentMetadata(
+            intent.id,
+            "cart-old-pi",
+            "payses-old-pi"
+          ),
+        })
+      )
+      const { container } = createJobContainer([
+        { cart_id: "cart-old-pi", order_id: "order-old-pi" },
+      ])
+
+      await reconcileWhatsAppPaymentsJob(container as never)
+
+      const [current] = await service.listOrderIntents({ id: intent.id })
+      expect(current.status).toBe("completed")
+      expect(current.completed_order_id).toBe("order-old-pi")
     })
   },
 })

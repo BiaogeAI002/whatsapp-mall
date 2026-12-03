@@ -129,7 +129,20 @@ export async function POST(
     }
   }
 
-  const reusablePayment = await existingPayment()
+  let reusablePayment:
+    | Awaited<ReturnType<typeof existingPayment>>
+    | undefined
+  try {
+    reusablePayment = await existingPayment()
+  } catch {
+    res.status(503).json({
+      code: "stripe_unavailable",
+      message_key: "payment.stripe_unavailable",
+      retryable: true,
+      correlation_id: req.requestId,
+    })
+    return
+  }
   if (reusablePayment) {
     await whatsapp.recordPaymentSession({
       intentId: parsed.intentId,

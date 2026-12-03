@@ -1,5 +1,5 @@
 NAME                             IMAGE                          COMMAND                  SERVICE      CREATED          STATUS                    PORTS
-whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      38 seconds ago   Up 37 seconds (healthy)
-whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     4 minutes ago    Up 4 minutes (healthy)    127.0.0.1:55432->5432/tcp
-whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   21 seconds ago   Up 20 seconds (healthy)
-whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       4 minutes ago    Up 4 minutes (healthy)    127.0.0.1:56379->6379/tcp
+whatsapp-mall-t01-backend-1      whatsapp-mall-t01-backend      "docker-entrypoint.s…"   backend      48 seconds ago   Up 44 seconds (healthy)
+whatsapp-mall-t01-postgres-1     postgres:16-alpine             "docker-entrypoint.s…"   postgres     48 seconds ago   Up 47 seconds (healthy)   127.0.0.1:55432->5432/tcp
+whatsapp-mall-t01-storefront-1   whatsapp-mall-t01-storefront   "docker-entrypoint.s…"   storefront   23 seconds ago   Up 21 seconds (healthy)
+whatsapp-mall-t01-valkey-1       ghcr.io/valkey-io/valkey:8     "tini -- docker-entr…"   valkey       48 seconds ago   Up 47 seconds (healthy)   127.0.0.1:56379->6379/tcp

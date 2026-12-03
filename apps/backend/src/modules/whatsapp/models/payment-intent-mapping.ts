@@ -5,6 +5,9 @@ export const WhatsAppPaymentIntentMapping = model
     id: model.id().primaryKey(),
     payment_intent_id: model.text().unique(),
     intent_id: model.text(),
+    session_id: model.text().nullable(),
+    cart_id: model.text().nullable(),
+    instance_id: model.text().nullable(),
   })
   .indexes([
     {

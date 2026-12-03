@@ -2,15 +2,15 @@
 > @whatsapp-mall/backend@0.0.1 test:integration:modules /home/biaogeai002/orca/workspaces/whatsapp-mall/backend-worker/apps/backend
 > TEST_TYPE=integration:modules NODE_OPTIONS=--experimental-vm-modules jest --silent=false --runInBand --forceExit
 
-(node:385970) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(node:428735) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
 PASS src/modules/whatsapp/__tests__/service.integration.spec.ts
 PASS src/modules/whatsapp/__tests__/stripe-client.unit.spec.ts
 PASS src/modules/whatsapp/__tests__/domain.unit.spec.ts
 
 Test Suites: 3 passed, 3 total
-Tests:       21 passed, 21 total
+Tests:       23 passed, 23 total
 Snapshots:   0 total
-Time:        5.196 s, estimated 6 s
+Time:        5.475 s, estimated 6 s
 Ran all test suites.
 Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

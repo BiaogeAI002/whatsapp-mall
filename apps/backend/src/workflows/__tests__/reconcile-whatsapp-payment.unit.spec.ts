@@ -1,5 +1,6 @@
 import {
   ContainerRegistrationKeys,
+  MedusaError,
   Modules,
 } from "@medusajs/framework/utils"
 import { completeCartWorkflow } from "@medusajs/medusa/core-flows"
@@ -54,6 +55,7 @@ describe("WhatsApp payment reconciliation", () => {
   }
   const whatsapp = {
     recordPaymentIntentState: jest.fn(),
+    findPaymentIntentMapping: jest.fn(),
     markOrderIntentCompleted: jest.fn(),
     markOrderIntentExpired: jest.fn(),
     enqueueOutbox: jest.fn(),
@@ -88,6 +90,7 @@ describe("WhatsApp payment reconciliation", () => {
       currency: "eur",
     })
     whatsapp.recordPaymentIntentState.mockResolvedValue([])
+    whatsapp.findPaymentIntentMapping.mockResolvedValue(undefined)
     whatsapp.markOrderIntentCompleted.mockResolvedValue([])
     whatsapp.markOrderIntentExpired.mockResolvedValue([])
     whatsapp.enqueueOutbox.mockResolvedValue({ duplicate: false })
@@ -111,6 +114,26 @@ describe("WhatsApp payment reconciliation", () => {
         },
       })
     ).toThrow(/amount=6001.*currency=usd.*payment_session_id/)
+  })
+
+  it("accepts a reset old PI through its intent mapping", () => {
+    expect(() =>
+      assertPaymentIntentMatchesIntent(
+        {
+          ...intent,
+          cart_id: null,
+          payment_session_id: null,
+          stripe_payment_intent_id: null,
+        },
+        paymentIntent,
+        {
+          intent_id: "intent-1",
+          session_id: "payses-1",
+          cart_id: "cart-1",
+          instance_id: "local-t01",
+        }
+      )
+    ).not.toThrow()
   })
 
   it("refunds a paid expired intent when its Cart can no longer be fulfilled", async () => {
@@ -203,5 +226,58 @@ describe("WhatsApp payment reconciliation", () => {
       reconcileSuccessfulPayment(container as never, intent)
     ).rejects.toThrow(/did not return a distinct order ID/)
     expect(mockedRefund).not.toHaveBeenCalled()
+  })
+
+  it("does not accept an order ID when it belongs to a different Cart", async () => {
+    carts.listCarts.mockResolvedValue([{ id: "cart-1" }])
+    query.graph
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValueOnce({
+        data: [{ id: "order-1", cart: { id: "cart-other" } }],
+      })
+      .mockResolvedValueOnce({ data: [] })
+    mockedCompleteCart.mockReturnValue({
+      run: jest.fn().mockResolvedValue({ result: { id: "order-1" } }),
+    } as never)
+
+    await expect(
+      reconcileSuccessfulPayment(container as never, intent)
+    ).rejects.toThrow(/no matching order was found/)
+    expect(mockedRefund).not.toHaveBeenCalled()
+  })
+
+  it("retries payment-session errors instead of treating them as unfulfillable", async () => {
+    carts.listCarts.mockResolvedValue([{ id: "cart-1" }])
+    query.graph.mockResolvedValue({ data: [] })
+    mockedCompleteCart.mockReturnValue({
+      run: jest.fn().mockRejectedValue(new Error("Payment session not found")),
+    } as never)
+
+    await expect(
+      reconcileSuccessfulPayment(container as never, intent)
+    ).rejects.toThrow(/retryable; no refund/)
+    expect(mockedRefund).not.toHaveBeenCalled()
+  })
+
+  it("refunds only an explicit insufficient-inventory error after confirming no order", async () => {
+    carts.listCarts.mockResolvedValue([{ id: "cart-1" }])
+    query.graph.mockResolvedValue({ data: [] })
+    mockedCompleteCart.mockReturnValue({
+      run: jest.fn().mockRejectedValue(
+        new MedusaError(
+          MedusaError.Types.NOT_ALLOWED,
+          "Some variant does not have the required inventory",
+          MedusaError.Codes.INSUFFICIENT_INVENTORY
+        )
+      ),
+    } as never)
+
+    await expect(
+      reconcileSuccessfulPayment(container as never, intent)
+    ).resolves.toEqual({
+      action: "refunded",
+      refundId: "re_1",
+    })
+    expect(mockedRefund).toHaveBeenCalledTimes(1)
   })
 })

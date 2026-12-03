@@ -9,8 +9,13 @@ import {
   createCheckoutToken,
   hashCheckoutNonce,
 } from "../../../../../modules/whatsapp/domain"
+import { retrieveStripePaymentIntent } from "../../../../../modules/whatsapp/stripe-client"
 import { GET } from "../[token]/route"
 import { POST } from "../[token]/payment-session/route"
+
+jest.mock("../../../../../modules/whatsapp/stripe-client", () => ({
+  retrieveStripePaymentIntent: jest.fn(),
+}))
 
 jest.mock("@medusajs/medusa/core-flows", () => ({
   createPaymentCollectionForCartWorkflow: jest.fn(),
@@ -21,6 +26,7 @@ const mockedCreatePaymentCollection = jest.mocked(
   createPaymentCollectionForCartWorkflow
 )
 const mockedCreatePaymentSessions = jest.mocked(createPaymentSessionsWorkflow)
+const mockedRetrievePaymentIntent = jest.mocked(retrieveStripePaymentIntent)
 
 describe("WhatsApp checkout routes", () => {
   const secret = "checkout-route-test-secret"
@@ -219,5 +225,52 @@ describe("WhatsApp checkout routes", () => {
       expect.objectContaining({ code: "checkout_nonce_used" })
     )
     expect(mockedCreatePaymentSessions).toHaveBeenCalledTimes(1)
+  })
+
+  it("returns retryable 503 when Stripe cannot validate an existing session", async () => {
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        instance_id: "local-t01",
+        status: "ready",
+        checkout_nonce_hash: hashCheckoutNonce("nonce-1"),
+        expires_at: expiresAt,
+      },
+    ])
+    query.graph.mockResolvedValue({
+      data: [
+        {
+          id: "cart-1",
+          payment_collection: {
+            id: "payment-collection-1",
+            payment_sessions: [
+              {
+                id: "payment-session-1",
+                provider_id: "pp_stripe_stripe",
+                status: "pending",
+                data: { id: "pi_1", client_secret: "secret-1" },
+              },
+            ],
+          },
+        },
+      ],
+    })
+    mockedRetrievePaymentIntent.mockRejectedValue(
+      new Error("Stripe unavailable")
+    )
+    const res = response()
+
+    await POST(
+      { params: { token }, scope, requestId: "request-stripe-down" } as never,
+      res as never
+    )
+
+    expect(res.statusCode).toBe(503)
+    expect(res.body).toEqual(
+      expect.objectContaining({
+        code: "stripe_unavailable",
+        retryable: true,
+      })
+    )
   })
 })

@@ -27,7 +27,20 @@ export type ReconcileIntent = {
   recalculated_total: number | null
   currency_code: string
   instance_id: string
-  status: "pending" | "ready" | "failed" | "expired" | "completed"
+  status:
+    | "pending"
+    | "ready"
+    | "failed"
+    | "expired"
+    | "completed"
+    | "manual_review"
+}
+
+type PaymentIntentMapping = {
+  intent_id: string
+  session_id: string | null
+  cart_id: string | null
+  instance_id: string | null
 }
 
 export function whatsAppPaymentLockKey(intentId: string): string {
@@ -48,7 +61,8 @@ export async function withWhatsAppPaymentLock<T>(
 
 export function assertPaymentIntentMatchesIntent(
   intent: ReconcileIntent,
-  paymentIntent: StripePaymentIntent
+  paymentIntent: StripePaymentIntent,
+  mapping?: PaymentIntentMapping
 ): void {
   const metadata = paymentIntent.metadata ?? {}
   const expectedAmount = getStripeSmallestUnit(
@@ -81,25 +95,37 @@ export function assertPaymentIntentMatchesIntent(
       `currency=${paymentIntent.currency}, expected=${intent.currency_code}`
     )
   }
-  if (
-    !intent.stripe_payment_intent_id ||
-    paymentIntent.id !== intent.stripe_payment_intent_id
-  ) {
+  const paymentIntentBelongsToIntent =
+    intent.stripe_payment_intent_id === paymentIntent.id ||
+    mapping?.intent_id === intent.id
+  if (!paymentIntentBelongsToIntent) {
     failures.push("payment_intent_id")
   }
+  const sessionMatches =
+    metadata.session_id === intent.payment_session_id ||
+    metadata.session_id === mapping?.session_id
   if (
-    !intent.payment_session_id ||
-    metadata.session_id !== intent.payment_session_id
+    !metadata.session_id ||
+    !sessionMatches
   ) {
     failures.push("payment_session_id")
   }
   if (metadata.whatsapp_order_intent_id !== intent.id) {
     failures.push("order_intent_id")
   }
-  if (metadata.whatsapp_cart_id !== intent.cart_id) {
+  const cartMatches =
+    metadata.whatsapp_cart_id === intent.cart_id ||
+    metadata.whatsapp_cart_id === mapping?.cart_id
+  if (!metadata.whatsapp_cart_id || !cartMatches) {
     failures.push("cart_id")
   }
-  if (metadata.whatsapp_instance_id !== intent.instance_id) {
+  const instanceMatches =
+    metadata.whatsapp_instance_id === intent.instance_id ||
+    metadata.whatsapp_instance_id === mapping?.instance_id
+  if (
+    !metadata.whatsapp_instance_id ||
+    !instanceMatches
+  ) {
     failures.push("instance_id")
   }
 
@@ -138,7 +164,9 @@ export async function reconcileSuccessfulPayment(
   const paymentIntent = await retrieveStripePaymentIntent(
     intent.stripe_payment_intent_id
   )
-  assertPaymentIntentMatchesIntent(intent, paymentIntent)
+  const mapping = await whatsapp.findPaymentIntentMapping(paymentIntent.id)
+  assertPaymentIntentMatchesIntent(intent, paymentIntent, mapping)
+  const effectiveCartId = intent.cart_id ?? mapping?.cart_id ?? null
   await whatsapp.recordPaymentIntentState({
     intentId: intent.id,
     status: "succeeded",
@@ -146,7 +174,7 @@ export async function reconcileSuccessfulPayment(
     currency: paymentIntent.currency,
   })
 
-  const existingOrder = await findOrderForCart(query, intent.cart_id)
+  const existingOrder = await findOrderForCart(query, effectiveCartId)
   if (existingOrder) {
     return recordCompletedOrder(
       whatsapp,
@@ -155,11 +183,11 @@ export async function reconcileSuccessfulPayment(
     )
   }
 
-  const existingCarts = intent.cart_id
-    ? await carts.listCarts({ id: intent.cart_id }, { take: 1 })
+  const existingCarts = effectiveCartId
+    ? await carts.listCarts({ id: effectiveCartId }, { take: 1 })
     : []
   if (existingCarts.length) {
-    const cartId = intent.cart_id!
+    const cartId = effectiveCartId!
     try {
       const { result } = await completeCartWorkflow(container).run({
         input: { id: cartId },
@@ -179,7 +207,7 @@ export async function reconcileSuccessfulPayment(
       return recordCompletedOrder(whatsapp, intent, order.id)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      const orderAfterFailure = await findOrderForCart(query, intent.cart_id)
+      const orderAfterFailure = await findOrderForCart(query, effectiveCartId)
       if (orderAfterFailure) {
         return recordCompletedOrder(
           whatsapp,
@@ -187,7 +215,7 @@ export async function reconcileSuccessfulPayment(
           orderAfterFailure.id
         )
       }
-      if (!isTerminalUnfulfillableError(message)) {
+      if (!isTerminalUnfulfillableError(error)) {
         await whatsapp.recordPaymentIntentState({
           intentId: intent.id,
           status: "succeeded",
@@ -203,7 +231,7 @@ export async function reconcileSuccessfulPayment(
     }
   }
 
-  const finalOrder = await findOrderForCart(query, intent.cart_id)
+  const finalOrder = await findOrderForCart(query, effectiveCartId)
   if (finalOrder) {
     return recordCompletedOrder(whatsapp, intent, finalOrder.id)
   }
@@ -308,7 +336,7 @@ async function findOrderForCart(
     filters: { id: orderId },
   })
   return orders.find(
-    (order) => orderId || order.cart?.id === cartId
+    (order) => order.id === orderId && order.cart?.id === cartId
   )
 }
 
@@ -326,8 +354,16 @@ function getCompletedOrderId(
   return orderId
 }
 
-function isTerminalUnfulfillableError(message: string): boolean {
-  return /insufficient|inventory|stock|variant|line item|shipping method|not found|unfulfillable/i.test(
-    message
+function isTerminalUnfulfillableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false
+  }
+  const candidate = error as {
+    code?: unknown
+    cause?: { code?: unknown }
+  }
+  return (
+    candidate.code === MedusaError.Codes.INSUFFICIENT_INVENTORY ||
+    candidate.cause?.code === MedusaError.Codes.INSUFFICIENT_INVENTORY
   )
 }

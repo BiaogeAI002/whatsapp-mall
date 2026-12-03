@@ -1,6 +1,6 @@
 # ADR-002：T01 本地最小链路验证报告
 
-> 状态：Accepted for T01 evidence · v0.4（PR #14 第三轮退款/重试链复核后）· 2026-12-03
+> 状态：Accepted for T01 evidence · v0.5（PR #14 第四轮旧 PI/session 归属复核后）· 2026-12-03
 > 范围：本地 Docker Compose、Medusa v2、WhatsApp webhook 契约、OAS、支付链路验证
 > 关联：[ADR-001](ADR-001-stack.md) · [T01 证据](../evidence/T01/README.md)
 
@@ -91,7 +91,7 @@ Meta 明确要求使用 `user_id` / `from_user_id` 识别用户；用户启用�
 - 状态迁移使用 CAS：`pending → ready`、`pending → failed` 才允许更新；过期不会覆盖为 ready，ready 不会被失败路径回滚
 - Inbox 在 intent 已 ready/completed 后才失败时，只作废未发送的 checkout-link outbox，不删除 Cart/reservation
 
-自动化检查：TypeScript typecheck、Medusa lint、**30 个 Jest 单元测试**，以及 `test:integration:modules` 命令的 **21 个结果（11 个 DB-backed + 9 个重复执行的 domain unit + 1 个 Stripe 精度单测）**、后端生产构建、Next.js 生产构建、OAS diff 和前端 OAS 类型生成均通过。不能把这些总数写成“模块集成测试”。
+自动化检查：TypeScript typecheck、Medusa lint、**37 个 Jest 单元测试**，以及 `test:integration:modules` 命令的 **23 个结果（13 个 DB-backed + 9 个重复执行的 domain unit + 1 个 Stripe 精度单测）**、后端生产构建、Next.js 生产构建、OAS diff 和前端 OAS 类型生成均通过。不能把这些总数写成“模块集成测试”。
 
 ## 5. 支付
 
@@ -200,6 +200,17 @@ P1 同时处理：terminal intent 不重建 Cart；Region / Shipping / Stock Loc
 | claimStripeEvents 无 payload | SQL returning 补 `payload`；新增真实 service 返回形状的 job 测试及 mock Stripe late_ok/late_refund/mismatch 场景 |
 
 P1 同时处理：退款幂等键含 PI ID；mismatch 终态与单次告警；processing 最长延后 30 分钟；owner CAS fence cleanup；complete 结果必须是 distinct order ID；expiry 清理前查询 `order_cart`；3-decimal 货币单测；storefront 生产 build env 已在启动文档与 guard 中明确。
+
+### 第四轮增量复核
+
+| 问题 | 处理 |
+|---|---|
+| reset 后旧 PI 成功被误判 mismatch | PI 归属改为当前 PI 或映射表归属二者之一；session/cart/instance 可由映射记录提供；新增旧 PI 在新 PI 当前时仍补单的测试 |
+| 旧 canceled/failed 删除当前 session | 只有 intent `ready` 且当前 PI ID 等于事件 PI 时才删除/reset；旧 PI 事件只忽略 |
+| 可重试错误被字符串 blacklist 退款 | 只对 Medusa `INSUFFICIENT_INVENTORY` 明确码退款；Payment session 等未知/瞬时错误退避重试 |
+| 订单归属、mismatch、批处理健壮性 | order ID 必须同时属于对应 Cart；mismatch 排除 completed；非成功事件分支独立 try/catch/retry |
+
+P1 同时处理：mapping 表记录 session/cart/instance；completed CAS 接受 manual review 的后续补单但不覆盖 completed；manual-review runbook；Stripe retrieve 失败返回结构化 503；Stripe HTTP 10 秒 timeout；`t01-smoke.sh` 通过 Medusa Query 直接验证真实 `order_cart` link。
 
 ## 9. 后续门禁
 

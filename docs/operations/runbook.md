@@ -69,6 +69,14 @@
 3. 修因后从 Stripe 重放该事件；确认订单状态正确（幂等，不重复变更）。
 4. 若已造成资金差异（多扣/漏记），记录订单与流水号，上报组长。
 
+### 5.2.1 支付进入 manual_review
+
+1. 在 `whatsapp_payment_intent_mapping` 查 PI → intent，核对 PaymentIntent 的 amount、currency、metadata。
+2. 查 `order_cart` 是否已有订单；有订单则只修 intent bookkeeping，不退款。
+3. 无订单时查库存与 Cart 是否仍可履约；可履约先人工重试补单。
+4. 不可履约才在 Stripe 对原 PaymentIntent 发起全额退款，保留 refund ID 到 intent。
+5. 每次处置在 intent 备注原因、操作人、订单/退款号；不要重置到 `ready` 重新收一次款。
+
 ### 5.3 WhatsApp webhook 失败 / 延迟
 
 1. 查 Meta 应用 webhook 健康状态与重试记录。

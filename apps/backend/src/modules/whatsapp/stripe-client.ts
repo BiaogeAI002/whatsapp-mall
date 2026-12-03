@@ -112,6 +112,7 @@ async function stripeRequest<T>(
   const baseUrl = (
     process.env.STRIPE_API_BASE_URL ?? "https://api.stripe.com/v1"
   ).replace(/\/$/, "")
+  const timeoutMs = Number(process.env.STRIPE_REQUEST_TIMEOUT_MS ?? 10_000)
   const response = await fetch(`${baseUrl}${path}`, {
     method: options.method ?? "GET",
     headers: {
@@ -124,6 +125,9 @@ async function stripeRequest<T>(
         : {}),
     },
     body: options.body?.toString(),
+    signal: AbortSignal.timeout(
+      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 10_000
+    ),
   })
 
   const payload = (await response.json()) as T & {

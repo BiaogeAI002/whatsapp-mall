@@ -121,6 +121,7 @@ describe("Stripe payment reconciliation", () => {
         id: "intent-1",
         status: "ready",
         cart_id: "cart-1",
+        stripe_payment_intent_id: "pi_old",
         payment_session_id: "payses-old",
       },
     ])
@@ -134,6 +135,38 @@ describe("Stripe payment reconciliation", () => {
     })
     expect(whatsapp.markStripeEventProcessed).toHaveBeenCalledWith({
       eventId: "stripe-canceled-row",
+      ownerToken: "stripe-owner",
+    })
+  })
+
+  it("does not delete the current session for a stale canceled PI", async () => {
+    whatsapp.claimStripeEvents.mockResolvedValue([
+      {
+        id: "stripe-stale-canceled",
+        stripe_event_id: "evt_stale_canceled",
+        event_type: "payment_intent.canceled",
+        intent_id: "intent-1",
+        attempts: 1,
+        claim_owner: "stripe-owner",
+        payload: { data: { object: { id: "pi_old" } } },
+      },
+    ])
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "ready",
+        cart_id: "cart-1",
+        stripe_payment_intent_id: "pi_new",
+        payment_session_id: "payses-new",
+      },
+    ])
+
+    await reconcileWhatsAppPaymentsJob(container as never)
+
+    expect(mockedDeletePaymentSessions).not.toHaveBeenCalled()
+    expect(whatsapp.resetPaymentSessionForRetry).not.toHaveBeenCalled()
+    expect(whatsapp.markStripeEventProcessed).toHaveBeenCalledWith({
+      eventId: "stripe-stale-canceled",
       ownerToken: "stripe-owner",
     })
   })
@@ -153,5 +186,52 @@ describe("Stripe payment reconciliation", () => {
       error: "intent write timeout",
     })
     expect(whatsapp.markStripeEventProcessed).not.toHaveBeenCalled()
+  })
+
+  it("continues processing later events when a non-success event throws", async () => {
+    whatsapp.claimStripeEvents.mockResolvedValue([
+      {
+        id: "stripe-canceled-error",
+        stripe_event_id: "evt_canceled_error",
+        event_type: "payment_intent.canceled",
+        intent_id: "intent-1",
+        attempts: 1,
+        claim_owner: "stripe-owner",
+        payload: { data: { object: { id: "pi_old" } } },
+      },
+      {
+        id: "stripe-success-after",
+        stripe_event_id: "evt_success_after",
+        event_type: "payment_intent.succeeded",
+        intent_id: "intent-1",
+        attempts: 1,
+        claim_owner: "stripe-owner",
+        payload: { data: { object: { id: "pi_1" } } },
+      },
+    ])
+    whatsapp.listOrderIntents.mockResolvedValue([
+      {
+        id: "intent-1",
+        status: "ready",
+        cart_id: "cart-1",
+        stripe_payment_intent_id: "pi_old",
+        payment_session_id: "payses-old",
+      },
+    ])
+    mockedDeletePaymentSessions.mockReturnValueOnce({
+      run: jest.fn().mockRejectedValue(new Error("delete timeout")),
+    } as never)
+
+    await reconcileWhatsAppPaymentsJob(container as never)
+
+    expect(whatsapp.markStripeEventRetry).toHaveBeenCalledWith({
+      eventId: "stripe-canceled-error",
+      ownerToken: "stripe-owner",
+      error: "delete timeout",
+    })
+    expect(whatsapp.markStripeEventProcessed).toHaveBeenCalledWith({
+      eventId: "stripe-success-after",
+      ownerToken: "stripe-owner",
+    })
   })
 })

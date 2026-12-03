@@ -1,9 +1,9 @@
-[32minfo[39m:      ● Migrating Migration20261203113845
-[32minfo[39m:      ✔ Migrated Migration20261203113845
-after_up_payment_mapping_table=1
-[32minfo[39m:      ● Reverting Migration20261203113845
-[32minfo[39m:      ✔ Reverted Migration20261203113845
-after_down_payment_mapping_table=0
-[32minfo[39m:      ● Migrating Migration20261203113845
-[32minfo[39m:      ✔ Migrated Migration20261203113845
-after_reup_payment_mapping_table=1
+[32minfo[39m:      ● Migrating Migration20261203115045
+[32minfo[39m:      ✔ Migrated Migration20261203115045
+after_up_mapping_session_columns=3
+[32minfo[39m:      ● Reverting Migration20261203115045
+[32minfo[39m:      ✔ Reverted Migration20261203115045
+after_down_mapping_session_columns=0
+[32minfo[39m:      ● Migrating Migration20261203115045
+[32minfo[39m:      ✔ Migrated Migration20261203115045
+after_reup_mapping_session_columns=3
