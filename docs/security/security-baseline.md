@@ -1,6 +1,6 @@
 # 安全基线（AC-SEC 展开）
 
-> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 对应：[acceptance.md](../product/acceptance.md) AC-SEC-01 ~ 10；复核：安全检查。
 
 ## AC-SEC-01 全站 HTTPS + HSTS

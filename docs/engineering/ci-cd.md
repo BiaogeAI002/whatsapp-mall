@@ -1,6 +1,6 @@
 # CI/CD 与发布门禁
 
-> 状态：草案 · v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[测试计划](../product/test-plan.md)、[工程契约](contracts.md)、[部署运维](../operations/deployment.md)、[验收标准](../product/acceptance.md)。
 
 ## 1. 分支与合并策略

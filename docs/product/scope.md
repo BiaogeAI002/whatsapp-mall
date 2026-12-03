@@ -1,6 +1,6 @@
 # MVP 范围
 
-> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[acceptance.md](acceptance.md)（验收标准）、[open-questions.md](open-questions.md)（待定项）
 
 ## 1. 目标与约束
@@ -54,4 +54,4 @@
 
 ## 5. 范围边界原则
 
-功能范围由本文件与 v0.6 定义，不由框架菜单定义。商品化能力直接复用 Medusa；差异化能力（WhatsApp 会话编排、conversation cart、order intent、COD 自动化等）自研；不确定的先做 spike。详见 [ADR-001-stack.md](../adr/ADR-001-stack.md) 第 8 节。
+功能范围由本文件与 v0.7 定义，不由框架菜单定义。商品化能力直接复用 Medusa；差异化能力（WhatsApp 会话编排、conversation cart、order intent、COD 自动化等）自研；不确定的先做 spike。详见 [ADR-001-stack.md](../adr/ADR-001-stack.md) 第 8 节。

@@ -1,6 +1,6 @@
 # 验收标准（AC 清单）
 
-> 状态：讨论稿，未落地 · 版本 v0.6 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 约定：每条 AC 需有可复现证据（自动化测试或手工步骤记录），随交付一起提交；未确认项标注「待定」并登记在 [open-questions.md](open-questions.md)。
 
 ## A. WhatsApp 入口与商品呈现（AC-WA）
@@ -42,8 +42,8 @@
 ## E. 退款（AC-REF）
 
 - **AC-REF-01** Admin 发起全额退款 → 原支付渠道退款成功 → 订单 Refunded → 顾客收到通知 → 按 AC-REF-02 的五条规则回补。
-- **AC-REF-02** 支持部分退款（金额/商品）→ 订单 PartiallyRefunded → 通知顾客；库存回补规则：未发货全额退款全部回补；已发货全额退款收到退货后回补（Admin 标记退货入库）；按商品部分退款且退货回补对应商品；按金额部分退款且不退货不回补；COD 退款线下记录，回补规则同上。
-- **AC-REF-03** COD 退款走线下流程，Admin 记录退款结果并更新状态；在线通知按实际情况发送。
+- **AC-REF-02** 支持部分退款：MVP 只做按商品部分退款（Medusa refund items）→ 订单 PartiallyRefunded → 通知顾客；按金额部分退款 P1。库存回补规则（按商品）：未发货全额退款全部回补；已发货全额退款收到退货后回补（Admin 标记退货入库）；按商品部分退款且退货回补对应商品；COD 退款线下记录，回补规则同上；P1 按金额部分退款且不退货不回补。
+- **AC-REF-03** 在线退款必发模板通知；COD 退款走线下流程，Admin 记录退款结果并更新状态（通知方式 TBD）。
 - **AC-REF-04** 退款操作幂等；退款金额不可超过已支付金额。
 
 ## F. 多币种（AC-CUR）
@@ -94,7 +94,7 @@
 - **AC-QA-01** lint / typecheck / test 全绿；secret scan、依赖扫描、容器扫描进门禁。
 - **AC-QA-02** 数据库迁移 up / down / up 通过。
 - **AC-QA-03** 覆盖率只统计自研粘合代码，Medusa 上游不计入分母；门槛：自研粘合代码 ≥80%，支付、订单、库存、webhook 关键模块 ≥90%；QA 可微调但不得低于 80%。
-- **AC-QA-04** 契约先行：Medusa v2 提供机器可读 Store/Admin OAS 与 @medusajs/medusa-oas-cli；锁 Medusa minor，生成 combined OAS（`npx medusa-oas oas --type combined --paths ./src --out-dir ./oas`）并提交锁文件；CI 重新生成并检查 diff；前端类型从 OAS 生成，@medusajs/types 只作补充。
+- **AC-QA-04** 契约先行：Medusa v2 提供机器可读 Store/Admin OAS 与 @medusajs/medusa-oas-cli；锁 Medusa minor，在仓库根执行 `npx medusa-oas oas --type combined --paths ./apps/backend/src --out-dir ./apps/backend/oas` 生成 combined OAS 并提交锁文件；CI 重新生成并检查 diff；前端类型从 OAS 生成，@medusajs/types 只作补充。
 - **AC-QA-05** 契约锁定：错误格式统一 `code` / `message_key` / `retryable` / `correlation_id`；写接口带 `Idempotency-Key`；Meta/Stripe webhook 保存版本化 fixture/JSON Schema，转换成内部稳定事件契约。
 
 ## L. 多语言与 RTL（AC-I18N）

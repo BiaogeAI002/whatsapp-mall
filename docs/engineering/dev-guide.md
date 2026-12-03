@@ -1,6 +1,6 @@
 # 本地开发指南
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[ADR-001-stack.md](../adr/ADR-001-stack.md)（技术栈与代码结构）、[deployment.md](../operations/deployment.md)（部署拓扑）
 > 说明：代码尚未开工。本文的命令与目录为目标状态，凡是依赖 T01 选型验证后才能确定的，均标注「T01 待补」。
 
@@ -91,7 +91,7 @@ Seed 目标（T01 待补实现位置与命令）：
 | 单元测试 | `pnpm test` | 目标（Jest） |
 | 集成测试 | `pnpm test:integration` | T01 待补（真实 PG + Valkey） |
 | 构建 | `pnpm build` | 目标 |
-| 生成 OAS | `npx medusa-oas oas --type combined --paths ./src --out-dir ./oas` | 目标（AC-QA-04） |
+| 生成 OAS | `npx medusa-oas oas --type combined --paths ./apps/backend/src --out-dir ./apps/backend/oas`（仓库根执行） | 目标（AC-QA-04） |
 | 生成前端类型 | `pnpm --filter shared generate:types` | T01 待补（从 OAS 生成） |
 | 迁移 up/down/up | —— | T01 待补本地执行方式（AC-QA-02） |
 

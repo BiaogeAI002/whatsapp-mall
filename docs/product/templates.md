@@ -1,6 +1,6 @@
 # 消息模板清单（草案）
 
-> 状态：草案 · v0.7 · 2026-12-03（未落地）
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 范围：MVP 5 条交易类（utility）模板；营销模板与自动化放二期。
 > 关联：[design-backlog.md](design-backlog.md) P0 #3、[dialogue-scripts.md](dialogue-scripts.md)、[open-questions.md](open-questions.md) #1/#3
 
@@ -45,7 +45,7 @@
 - **示例（中文草案）**：`{shop_name}：订单 {order_no} 的退款 {currency} {refund_amount} 已处理（{refund_type}）。`
 - **语言版本**：待定。
 - **审核状态**：未送审（TBD）。
-- **备注**：COD 退款为线下记录，是否发送通知按实际流程定（TBD）。
+- **备注**：在线退款必发模板消息；COD 退款为线下记录，通知方式按实际流程（TBD）。
 
 ## 5. cod_payment_confirmed（COD 收款确认）
 

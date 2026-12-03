@@ -1,8 +1,9 @@
 # ADR-001：技术栈与组件选型
 
-> 状态：Accepted（组长拍板，2026-12-03）；项目整体仍为讨论稿、未落地 · 文档版本 v0.6。
+> 状态：草案，未落地 · v0.7 · 2026-12-03
+> 决策：ADR-001 技术选型已由组长拍板（Accepted，2026-12-03）；项目代码未落地。
 > 范围：单租户 WhatsApp 商城 MVP，架构预留 silo 多租户。
-> 关联：[architecture/overview.md](../architecture/overview.md)（v0.6）、[product/open-questions.md](../product/open-questions.md)（待核实事项）。
+> 关联：[architecture/overview.md](../architecture/overview.md)（v0.7）、[product/open-questions.md](../product/open-questions.md)（待核实事项）。
 
 ## 1. 决策摘要
 
@@ -71,7 +72,7 @@ whatsapp-mall/
 │  └─ provision/        # 店铺开通脚本（Region/币种/税/运费/支付/渠道/库位）
 ├─ docs/
 │  ├─ adr/              # 本 ADR
-│  └─ architecture/     # 流程图 v0.6
+│  └─ architecture/     # 流程图 v0.7
 └─ .github/workflows/
 ```
 
@@ -154,6 +155,6 @@ whatsapp-mall/
 - 是商品化能力（别人都这么做、无差异）→ 直接复用。
 - 是差异化能力（影响体验/成本/多租户）→ 自研，并写清边界。
 - 不确定 → 先做 spike，不直接进主线。
-- 禁止「框架有就用」；功能范围由 v0.6/MVP 定义，不由框架菜单定义。
+- 禁止「框架有就用」；功能范围由 v0.7/MVP 定义，不由框架菜单定义。
 
 **接受的约束：** 采用 Medusa 的 Region / Sales Channel / Stock Location 数据模型约定；需求与模型冲突时，优先调整需求或换实现层，不 fork 核心。多租户走 silo，每租户可独立升级/定制，共享核心代码但不共享数据库，保留灵活性。

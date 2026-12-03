@@ -1,6 +1,6 @@
 # 商户开通（Merchant Onboarding）
 
-> 状态：草案，未落地 · 版本 v0.7 · 2026-12-03
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 关联：[scope.md](scope.md)、[acceptance.md](acceptance.md)、[go-live-checklist.md](../operations/go-live-checklist.md)、[runbook.md](../operations/runbook.md)、[ADR-001-stack.md](../adr/ADR-001-stack.md) 第 3 节（infra/provision）
 > 范围：单租户。一个商户 = 一个实例（env `INSTANCE_ID`），对应一套 Medusa + 独立库。二期 silo 多租户时本流程参数化后由控制面执行。
 

@@ -1,6 +1,6 @@
 # WhatsApp 对话脚本（草案）
 
-> 状态：草案 · v0.7 · 2026-12-03（未落地）
+> 状态：草案，未落地 · v0.7 · 2026-12-03
 > 范围：MVP 购物对话状态机、菜单/关键词、分页、异常话术、超时策略；不含客服工作台（二期）。
 > 关联：[design-backlog.md](design-backlog.md) P0 #2、[templates.md](templates.md)、[acceptance.md](acceptance.md) AC-WA 系列
 
