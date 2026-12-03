@@ -1,0 +1,122 @@
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.50kB done
+#1 DONE 0.0s
+
+#2 [backend internal] load build definition from backend.Dockerfile
+#2 transferring dockerfile: 736B done
+#2 DONE 0.0s
+
+#3 [storefront internal] load build definition from storefront.Dockerfile
+#3 transferring dockerfile: 658B done
+#3 DONE 0.0s
+
+#4 [storefront internal] load metadata for docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+#4 DONE 0.0s
+
+#5 [backend internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [backend  1/10] FROM docker.m.daocloud.io/library/node:22.22.0-bookworm-slim
+#6 DONE 0.0s
+
+#7 [backend internal] load build context
+#7 transferring context: 11.11MB 0.1s done
+#7 DONE 0.2s
+
+#8 [backend  6/10] COPY apps/storefront/package.json apps/storefront/package.json
+#8 CACHED
+
+#9 [backend  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
+#9 CACHED
+
+#10 [backend  3/10] WORKDIR /app
+#10 CACHED
+
+#11 [backend  4/10] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#11 CACHED
+
+#12 [backend  5/10] COPY apps/backend/package.json apps/backend/package.json
+#12 CACHED
+
+#13 [backend  7/10] RUN pnpm install --frozen-lockfile
+#13 CACHED
+
+#14 [backend  8/10] COPY apps/backend apps/backend
+#14 ...
+
+#13 [storefront  7/10] RUN pnpm install --frozen-lockfile
+#13 CACHED
+
+#15 [storefront internal] load build context
+#15 transferring context: 47.03MB 0.2s done
+#15 DONE 0.2s
+
+#9 [storefront  2/10] RUN corepack enable && corepack prepare pnpm@10.29.2 --activate
+#9 CACHED
+
+#10 [storefront  3/10] WORKDIR /app
+#10 CACHED
+
+#16 [storefront 7/9] RUN pnpm install --frozen-lockfile
+#16 CACHED
+
+#17 [storefront 4/9] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+#17 CACHED
+
+#18 [storefront 5/9] COPY apps/backend/package.json apps/backend/package.json
+#18 CACHED
+
+#19 [storefront 6/9] COPY apps/storefront/package.json apps/storefront/package.json
+#19 CACHED
+
+#20 [storefront 8/9] COPY apps/storefront apps/storefront
+#20 DONE 0.2s
+
+#14 [backend  8/10] COPY apps/backend apps/backend
+#14 DONE 0.3s
+
+#21 [storefront 9/9] WORKDIR /app/apps/storefront
+#21 DONE 0.0s
+
+#22 [backend  9/10] WORKDIR /app/apps/backend
+#22 DONE 0.0s
+
+#23 [storefront] exporting to image
+#23 exporting layers 0.1s done
+#23 writing image sha256:d87efcb69ef5d78803ec9f221c1a2b408f017329b2de8de538554fce22395f42 done
+#23 naming to docker.io/library/whatsapp-mall-t01-storefront done
+#23 DONE 0.1s
+
+#24 [storefront] resolving provenance for metadata file
+#24 DONE 0.0s
+
+#25 [backend 10/10] RUN pnpm build
+#25 0.327
+#25 0.327 > @whatsapp-mall/backend@0.0.1 build /app/apps/backend
+#25 0.327 > medusa build
+#25 0.327
+#25 1.375 [32minfo[39m:    redisUrl not found. A fake redis instance will be used.
+#25 1.381 [32minfo[39m:    Generating types...
+#25 1.385 [32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+draft-order@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+nod_8acb7f267fff9e3af807b77018e82780/node_modules/@medusajs/draft-order/.medusa/server/src/links. skipped.
+#25 1.385 [32minfo[39m:    No link to load from /app/node_modules/.pnpm/@medusajs+cloud@2.23.1_@medusajs+admin-sdk@2.23.1_@medusajs+cli@2.23.1_@types+node@20.1_03fdf179a148698393f539d7b3ef49b1/node_modules/@medusajs/cloud/.medusa/server/src/links. skipped.
+#25 1.876 [32minfo[39m:    Types generated successfully
+#25 1.947 [32minfo[39m:    Linting project...
+#25 2.427 [32minfo[39m:    Starting build...
+#25 2.518 [32minfo[39m:    Compiling backend source...
+#25 2.518 [32minfo[39m:    Removing existing ".medusa/server" folder
+#25 2.527 [32minfo[39m:    Compiling frontend source...
+#25 8.918 [32minfo[39m:    Backend build completed successfully (6.40s)
+#25 10.03 [32minfo[39m:    Frontend build completed successfully (7.51s)
+#25 DONE 10.2s
+
+#26 [backend] exporting to image
+#26 exporting layers 0.1s done
+#26 writing image sha256:0847f607f84623cbc38e241881960b2539f1d360de76a3f0e8e8ba8a09e3ea1b done
+#26 naming to docker.io/library/whatsapp-mall-t01-backend done
+#26 DONE 0.1s
+
+#27 [backend] resolving provenance for metadata file
+#27 DONE 0.0s
+ whatsapp-mall-t01-backend  Built
+ whatsapp-mall-t01-storefront  Built
